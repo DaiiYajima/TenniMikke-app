@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>分割録画をまとめて保存 | TenniMikke</title>
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:#f2f5f0;color:#19312b;font:16px/1.65 system-ui,sans-serif;overflow-wrap:anywhere}
+main{max-width:38rem;margin:auto;padding:18px 14px 48px}
+header{color:#075d50;font-weight:800;display:flex;align-items:center;justify-content:space-between}
+header small{font-size:12px;color:#275e52;background:#dceee6;border-radius:15px;padding:3px 10px}
+h1{font-size:clamp(21px,5vw,26px);line-height:1.4;margin:18px 0 8px}
+p{margin:8px 0}
+section,details{background:white;border:1px solid #d4e0d6;border-radius:16px;padding:16px;margin-top:14px}
+label,button,a,select,summary{font:inherit;font-weight:650}
+label,select,button,a,progress{display:block;width:100%}
+label{margin:0 0 12px}
+select,button,a,.pick{padding:12px;border-radius:10px;background:white;color:#134b41;border:1px solid #b7d0c8;min-height:48px;cursor:pointer;margin-top:6px;max-width:100%;text-align:center;text-decoration:none}
+select{font-size:16px;text-align:left;padding:10px 5px}
+button.primary,a{background:#066555;color:white;border-color:#066555}
+button:disabled{opacity:.5;cursor:default}
+progress{accent-color:#066555}
+.note{color:#455e56;font-size:14px}
+#summary,#status,#result{font-weight:650;color:#076252}
+#summary{background:#edf6ee;border-radius:9px;padding:10px;margin:0 0 12px}
+#status.bad,#result.bad{color:#992d16}
+#ready{border-top:1px solid #d5e2d8;margin-top:14px;padding-top:8px}
+.pick{position:relative;display:block;margin:10px 0}
+.pick:focus-within{outline:3px solid #2477aa}
+input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+summary{cursor:pointer}
+</style>
+</head>
+<body>
+<main>
+<header>TenniMikke <small>端末内で処理・読み取り専用</small></header>
+<h1>分割録画をまとめて保存</h1>
+<p class="note">録画したブラウザで開いてください。動画は元の画質のままZIPに入ります。元の録画とログは残ります。動画やログを外部に送りません。</p>
+<section>
+<div id="controls" hidden>
+<label>1　練習を選ぶ<select id="group"></select></label>
+<p id="summary"></p>
+<label>2　ZIPあたりの本数<select id="batch">
+<option value="10">10本ずつ（おすすめ）</option>
+<option value="5">5本ずつ</option><option value="1">1本ずつ</option>
+<option value="20">20本ずつ</option><option value="60">すべてまとめる</option>
+</select></label>
+<label>3　保存する範囲<select id="range"></select></label>
+<p class="note" id="hint"></p>
+<button id="make" class="primary">ZIPを準備する</button>
+</div>
+<p role="status" id="status">録画を探しています…</p>
+<progress id="progress" hidden aria-label="進み具合"></progress>
+<button id="cancel" hidden>中止する</button>
+<div id="ready" hidden>
+<a id="download" download>ZIPをダウンロード ↓</a>
+<p class="note" id="filename"></p>
+<p>保存が終わるまでこの画面を開いてください。ダウンロード一覧で完了を確認してから次の範囲に進みます。</p>
+<label class="pick">保存したZIPを照合（任意）<input id="verify" type="file" accept=".zip,application/zip"></label>
+<p class="note">端末に保存したZIPを選ぶと、準備したデータと端末内で全バイトを比較します。</p>
+<p role="status" id="result"></p>
+<button id="next">次の範囲へ →</button>
+</div>
+</section>
+<details><summary>保存と再開のヒント</summary>
+<p>ダウンロードと解凍にはそれぞれ録画の容量分の空きが必要です。作業中の空きにも余裕を持たせてください。ZIPは無圧縮で、動画は番号順に入ります。AIログは含みません。</p>
+<p>失敗したら本数を減らし、必要な範囲だけもう一度保存できます。欠番は埋めません。壊れた区間で止まるときは「1本ずつ」で他の区間を取り出せます。</p>
+<p>照合済みの印はこの画面を開いている間だけ有効です。再開時はファイル名の末尾の番号を確認してください。照合後も解凍して動画と音声を確認するまでは、サイトデータを消さないでください。</p>
+</details>
+</main>
+<script>
+'use strict';
+const el=id=>document.getElementById(id);
+const group=el('group'),batch=el('batch'),range=el('range'),download=el('download');
+const mb=n=>(n/1e6).toFixed(1)+' MB', pad=n=>String(n).padStart(3,'0');
+const groups=new Map(),checked=new Set();
+let db,blocks=[],zip=null,stop=false,busy=false;
+function message(text,bad=false,id='status'){
+ const target=el(id);
+ target.textContent=text;target.classList.toggle('bad',bad);
+}
+const notFound='このブラウザに録画が見つかりません。録画した端末・ブラウザの同じプロフィールで開いてください。アプリ内ブラウザの場合はURLをコピーして開き直してください。';
+function openDB(){
+ return new Promise((resolve,reject)=>{
+   const req=indexedDB.open('TenniMikke-recordings',1);
+   let absent=false;
+   // An absent database triggers an upgrade. Abort before creating any store.
+   req.onupgradeneeded=()=>{absent=true;req.transaction.abort()};
+   req.onerror=()=>reject(Error(absent?notFound:'録画を開けません。元のページで録画一覧を確認してください。'));
+   req.onsuccess=()=>resolve(req.result);
+ });
+}
+function read(store,key){
+ const tx=db.transaction(store,'readonly'),s=tx.objectStore(store);
+ const req=key===undefined?s.getAll():s.get(key);
+ return new Promise((resolve,reject)=>{
+   tx.onabort=()=>reject(Error('ブラウザの録画を読み取れません。'));
+   tx.oncomplete=()=>resolve(req.result);
+ });
+}
+function total(items){return items.reduce((sum,m)=>sum+m.size,0)}
+function current(){return blocks[range.selectedIndex]}
+function bounds(list){return '#'+list[0].number+' 〜 #'+list.at(-1).number}
+function fileName(list){
+ return 'TenniMikke-'+group.value+'-'+pad(list[0].number)+'-'+pad(list.at(-1).number)+'.zip';
+}
+function clearZip(){
+ el('ready').hidden=true;
+ if(download.hasAttribute('href'))URL.revokeObjectURL(download.href);
+ download.removeAttribute('href');zip=null;
+ message('');message('',false,'result');
+}
+function showRange(){
+ clearZip();
+ const list=current(),big=total(list)>300e6;
+ el('hint').textContent=(big?'大きなZIPです。端末が重くなる場合は10本ずつを選んでください。':'')+
+   '準備後にダウンロードを押します。保存先の空き容量を確認してください。';
+ el('make').textContent=bounds(list)+' のZIPを準備';
+ el('next').hidden=range.selectedIndex===blocks.length-1;
+}
+function options(){
+ const list=groups.get(group.value),n=Number(batch.value);
+ const missing=[];
+ for(let i=1;i<=list.at(-1).number;i++)if(!list.some(m=>m.number===i))missing.push(i);
+ el('summary').textContent=list.length+' 本 ・ '+mb(total(list))+(missing.length?'　欠番 #'+missing.join(', #'):'');
+ blocks=[];range.replaceChildren();
+ for(let i=0;i<list.length;i+=n){
+   const block=list.slice(i,i+n);blocks.push(block);
+   const prefix=checked.has(fileName(block))?'✓ ':'';
+   range.add(new Option(prefix+blocks.length+'　'+bounds(block)+' ・ '+mb(total(block)),String(i)));
+ }
+ showRange();
+}
+async function init(){
+ db=await openDB();
+ db.onversionchange=()=>db.close();
+ const records=await read('index');
+ if(!records.length)throw Error(notFound);
+ for(const m of records.sort((a,b)=>b.group.localeCompare(a.group)||a.number-b.number)){
+   if(!/^\d{13}-\d{1,10}$/.test(m.group)||!Number.isInteger(m.number)||m.number<1||m.number>60||
+      m.key!==m.group+'-'+pad(m.number)||!Number.isSafeInteger(m.size)||m.size<0)
+      throw Error('録画の一覧を確認できません。元のページで各区間を開いてください。');
+   if(!groups.has(m.group))groups.set(m.group,[]);
+   groups.get(m.group).push(m);
+ }
+ for(const [key,list] of groups){
+   const date=new Date(Number(key.split('-')[0]));
+   group.add(new Option(date.toLocaleString('ja-JP')+'　'+list.length+'本',key));
+ }
+ options();el('controls').hidden=false;
+}
+// ZIP32 STORE. Keep media as Blob references and read only small slices for CRC.
+const chunk=1024*1024;
+const table=Uint32Array.from({length:256},(_,v)=>{
+ for(let k=0;k<8;k++)v=(v>>>1)^((v&1)?0xedb88320:0);
+ return v;
+});
+async function checksum(blob,offset){
+ let crc=0xffffffff;
+ for(let pos=0;pos<blob.size;pos+=chunk){
+   if(stop)throw Error();
+   const bytes=new Uint8Array(await blob.slice(pos,pos+chunk).arrayBuffer());
+   if(bytes.length!==Math.min(chunk,blob.size-pos))throw Error();
+   for(let i=0;i<bytes.length;i++)crc=table[(crc^bytes[i])&255]^(crc>>>8);
+   el('progress').value=offset+pos+bytes.length;
+ }
+ return ~crc>>>0;
+}
+function header(name,size,crc,offset,date,central){
+ const bytes=new TextEncoder().encode(name),base=central?46:30,k=central?6:4;
+ const buf=new Uint8Array(base+bytes.length),view=new DataView(buf.buffer);
+ const u16=(i,n)=>view.setUint16(i,n,true),u32=(i,n)=>view.setUint32(i,n,true);
+ u32(0,central?0x02014b50:0x04034b50);
+ if(central){u16(4,20);u32(42,offset)}
+ u16(k,20);
+ u16(k+6,date.getHours()<<11|date.getMinutes()<<5|date.getSeconds()>>1);
+ u16(k+8,(date.getFullYear()-1980)<<9|(date.getMonth()+1)<<5|date.getDate());
+ u32(k+10,crc);u32(k+14,size);u32(k+18,size);u16(k+22,bytes.length);
+ buf.set(bytes,base);
+ return buf;
+}
+async function pack(list){
+ if(total(list)+list.length*256+22>=2**32)throw Error('ZIPが大きすぎます。本数を減らしてください。');
+ const pieces=[],directory=[],date=new Date(Number(list[0].group.split('-')[0]));
+ let offset=0,processed=0,dirSize=0;
+ el('progress').max=total(list)||1;
+ for(const m of list){
+   if(stop)throw Error();
+   message('準備中　'+(directory.length+1)+' / '+list.length+' 本　#'+m.number);
+   let blob,crc;
+   try{
+     blob=(await read('media',m.key))?.blob;
+     if(!(blob instanceof Blob)||!blob.size||blob.size!==m.size)throw Error();
+     crc=await checksum(blob,processed);
+   }catch{throw Error('#'+m.number+' を読み取れません。別の範囲を選ぶか、元のページでこの動画を確認してください。')}
+   const name='TenniMikke-'+m.key+(/mp4/i.test(blob.type)?'.mp4':'.webm');
+   const h=header(name,blob.size,crc,offset,date,false);
+   const d=header(name,blob.size,crc,offset,date,true);
+   pieces.push(h,blob);directory.push(d);
+   offset+=h.length+blob.size;dirSize+=d.length;processed+=blob.size;
+ }
+ const end=new DataView(new ArrayBuffer(22));
+ end.setUint32(0,0x06054b50,true);
+ end.setUint16(8,list.length,true);end.setUint16(10,list.length,true);
+ end.setUint32(12,dirSize,true);end.setUint32(16,offset,true);
+ const result=new Blob([...pieces,...directory,end],{type:'application/zip'});
+ if(result.size!==offset+dirSize+22)throw Error('ZIPを作れませんでした。本数を減らしてください。');
+ return result;
+}
+async function equal(file){
+ if(file.size!==zip.size)return false;
+ el('progress').max=zip.size;
+ for(let i=0;i<zip.size;i+=chunk){
+   if(stop)throw Error();
+   const [a,b]=await Promise.all([file,zip].map(async f=>new Uint8Array(await f.slice(i,i+chunk).arrayBuffer())));
+   if(a.length!==Math.min(chunk,zip.size-i)||a.length!==b.length)return false;
+   for(let j=0;j<a.length;j++)if(a[j]!==b[j])return false;
+   el('progress').value=i+a.length;
+ }
+ return true;
+}
+function lock(active){
+ busy=active;
+ for(const control of [group,batch,range,el('make'),el('verify'),el('next')])control.disabled=active;
+ el('cancel').hidden=el('progress').hidden=!active;
+ el('progress').value=0;
+}
+async function run(file){
+ if(busy)return;
+ stop=false;lock(true);
+ const id=file?'result':'status';
+ try{
+   if(file){
+     message('照合中…',false,id);
+     const same=await equal(file);
+     if(stop)throw Error();
+     if(!same)return message('一致しません。選んだ範囲とファイル名、保存完了を確認してください。',true,id);
+     checked.add(download.download);
+     const opt=range.selectedOptions[0];
+     if(!opt.text.startsWith('✓'))opt.text='✓ '+opt.text;
+     message(bounds(current())+' の全データが一致しました。'+
+       (blocks.every(list=>checked.has(fileName(list)))?'選択中の練習の全範囲を照合しました。':''),false,id);
+   }else{
+     clearZip();
+     const list=current(),result=await pack(list);
+     if(stop)throw Error();
+     zip=result;download.href=URL.createObjectURL(zip);download.download=fileName(list);
+     download.textContent='ZIPをダウンロード ↓　'+mb(zip.size);
+     el('filename').textContent=download.download;
+     message('準備完了　'+list.length+' 本。まだ端末への保存前です。');
+     el('ready').hidden=false;
+     download.scrollIntoView({block:'center'});
+   }
+ }catch(e){
+   message(stop?'中止しました。元の録画は残っています。':file?'照合できません。端末に保存したZIPを選んでください。':
+     e.message||'準備に失敗しました。本数を減らしてください。',!stop,id);
+ }finally{lock(false)}
+}
+group.onchange=batch.onchange=options;range.onchange=showRange;
+el('make').onclick=()=>run();
+el('cancel').onclick=()=>{stop=true};
+el('next').onclick=()=>{
+ if(range.selectedIndex+1>=blocks.length)return;
+ range.selectedIndex++;showRange();el('make').scrollIntoView({block:'center'});
+};
+download.onclick=e=>{
+ if(busy){e.preventDefault();return}
+ message('保存をリクエストしました。ブラウザのダウンロード一覧で完了を確認してください。');
+};
+el('verify').onchange=e=>{
+ const file=e.target.files[0];e.target.value='';
+ if(file)run(file);
+};
+init().catch(e=>message(e.message||'録画の一覧を開けません。',true));
+</script>
+</body>
+</html>
