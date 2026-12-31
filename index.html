@@ -26,8 +26,20 @@ hr{height:1px;border:0;background:#e1e7df;margin:17px 0}.foot{margin-top:14px}
 details{margin:14px 0}summary{cursor:pointer;font-weight:650}details p{margin-top:7px}
 @media(max-width:800px){.frame{grid-template-columns:1fr}main,header>div{padding-left:14px;padding-right:14px}.pad{padding:14px}h1{font-size:21px}.tools{gap:6px}button,.btn,select{padding:8px 10px}.row{gap:7px}header>div{height:55px}#stage{height:clamp(280px,74vw,450px)}}
 #monitor{position:relative}#guide{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#micCue{position:absolute;top:8px;left:8px;padding:6px 12px;border-radius:8px;background:#d7fa62;color:#102d2a;font-size:20px}
 #rearStatus{position:absolute;bottom:6px;left:6px;background:#102d2ae6;color:white;border-radius:6px;padding:3px 8px;pointer-events:none}
 #archive,#courtSetup{background:#eef4ea;border-radius:12px;padding:14px;margin:12px 0}
+#practicePanel{margin-top:14px;background:white;border-radius:12px;padding:14px}
+#practiceLayout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:12px}
+#practiceParts{display:grid;gap:6px;overflow:auto;max-height:320px;align-content:start}
+#practiceParts button{display:grid;text-align:left;justify-content:stretch;gap:3px;font-size:13px}
+#practiceParts button[aria-current=true]{background:#e2f1eb;border-color:#086455;box-shadow:inset 3px 0 #086455}
+#practiceParts meter,#reviewStep,#reviewEvents{width:100%;min-width:0;accent-color:#086455}
+#practiceParts meter{height:12px}#reviewStep{margin:10px 0}#reviewEvents{display:block;font-size:13px}
+#practiceDetail{min-width:0}#reviewPoint{min-height:3.5em;font-size:13px;margin:8px 0;overflow-wrap:anywhere}
+#hipTrace{display:block;width:100%;height:80px;background:#102d2a;border-radius:8px;cursor:pointer;margin-top:8px}
+#reviewTotals{color:#086455;font-weight:650}#reviewMissing{color:#924411}
+@media(max-width:800px){#practiceLayout{grid-template-columns:minmax(0,1fr)}#practiceParts{max-height:210px}#practicePanel{padding:10px}}
 #parts,#courtMode{min-width:0;max-width:100%}#courtResult,#courtProgress{color:#07594b;font-weight:650}
 #rescue a{display:block;margin:8px 0}#download{padding:8px 12px;font-weight:700;color:#07594b}
 #guide.pick{pointer-events:auto;cursor:crosshair}#summary{background:#eef4ea;border-radius:9px;padding:10px 14px}
@@ -61,33 +73,65 @@ details{margin:14px 0}summary{cursor:pointer;font-weight:650}details p{margin-to
 #handMode{max-width:100%}#comparison{margin-top:10px}
 @media(max-width:800px){#pairLayout{grid-template-columns:minmax(0,1fr);gap:8px}.shots b{font-size:12px}}
 </style></head><body>
-<header><div><svg viewBox="0 0 32 32" class="brand" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#d7fa62"/><path d="M5 6 Q21 16 5 26 M27 6 Q11 16 27 26" fill="none" stroke="#0a322e" stroke-width="2"/></svg><b>TenniMikke</b><span>v0.7.7</span><span class="end">●　端末内で解析</span></div></header>
+<header><div><svg viewBox="0 0 32 32" class="brand" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#d7fa62"/><path d="M5 6 Q21 16 5 26 M27 6 Q11 16 27 26" fill="none" stroke="#0a322e" stroke-width="2"/></svg><b>TenniMikke</b><span>v0.7.17</span><span class="end">●　端末内で解析</span></div></header>
 <main><div class="eyebrow">STROKE REVIEW</div><h1>打球前後のフォームを比べる</h1>
 <p class="muted">フォームの比較は、選手の真後ろから横向きに固定して撮影します。頭から足先まで、左右に動いても画面に収めましょう。</p>
 <div class="row tools"><select id="source" aria-label="実写クリップ" hidden></select>
 <label class="btn main">＋ 動画を開く<input id="file" type="file" class="file" accept="video/*"></label>
 <button id="camera">カメラで撮る</button><label class="muted"><input type="checkbox" id="mic"> マイク録音</label>
+<select id="micMode" aria-label="マイクの録音設定" hidden><option value="standard">標準</option><option value="court">打球音優先（試験）</option></select>
 <button class="compact" id="testVoice">音声テスト</button><span id="voiceResult" role="status"></span>
 <button hidden id="backToSource">元動画に戻る</button><button class="end" id="save">記録を保存 ↓</button></div>
 <p id="courtResult" role="status"></p><div id="rescue"></div>
 <section id="archive" hidden><h2>このブラウザの分割録画</h2>
-<div class="row foot"><select id="parts" aria-label="保存した録画"></select><button id="openPart">開く・保存</button><button id="partLog" class="compact">区間ログ ↓</button></div>
-<p id="courtReport"></p><small>端末に残すには各動画を開いて「録画を保存」。サイトデータを消すと一覧の録画も消えます。</small></section>
-<div id="preview" class="panel pad" hidden><div id="monitor"><video id="player" playsinline controls muted></video><canvas id="guide" hidden></canvas><b id="rearStatus" hidden></b></div><div class="row">
+<div class="row foot"><select id="parts" aria-label="保存した録画"></select><button id="openPart">開く・保存</button><button id="checkNeighbor" hidden>次の区間と音を照合</button><button id="reviewGroup" class="main" aria-expanded="false" aria-controls="practicePanel">練習を振り返る</button><button id="partLog" class="compact">区間ログ ↓</button><button id="groupLog" class="compact">この練習の全ログ ↓</button></div>
+<p id="groupStatus" role="status"></p>
+<p id="courtReport"></p><p id="recordingStatus" role="status"></p><a id="zipRescue" href="rescue.html" target="_blank" rel="noopener" hidden>まとめてZIP保存（別タブ）</a><small> 個別に残すには各動画を開いて「録画を保存」。サイトデータを消すと一覧の録画も消えます。</small>
+<div id="practicePanel" hidden>
+<div class="row"><h2>練習の振り返り</h2><button class="compact end" id="exportVideos" hidden>動画をフォルダに保存 ↓</button></div>
+<p id="reviewTotals"></p><p id="reviewMissing"></p>
+<p class="muted" id="reviewLegend"></p>
+<div id="practiceLayout">
+<div id="practiceParts" role="group" aria-label="練習の区間"></div>
+<div id="practiceDetail">
+<h2 id="reviewHeading"></h2><p id="reviewCounts"></p>
+<div id="reviewLog">
+<div id="hipPlot" hidden><canvas width="640" height="150" id="hipTrace" aria-label="区間内の腰の横位置"></canvas>
+<small>腰の横位置（上ほど画面右）。タップして時刻を選択。</small></div>
+<input id="reviewStep" type="range" min="0" step="1" aria-label="区間内の計測位置">
+<select id="reviewEvents" aria-label="気になる場面を選ぶ"></select>
+<p id="reviewPoint"></p>
+</div>
+<button class="main foot" id="reviewOpen">動画を開く</button>
+<p class="muted" id="reviewTiming"></p>
+</div></div></div></section>
+<div id="preview" class="panel pad" hidden><div id="monitor"><video id="player" playsinline controls muted></video><canvas id="guide" hidden></canvas><b id="micCue" hidden></b><b id="rearStatus" hidden></b></div><div class="row">
 <button id="capture" class="main">この位置で切り出す</button><button id="record" hidden>録画開始</button>
 <select id="duration" aria-label="録画時間"><option value="15">15 秒</option><option value="60">60 秒</option><option value="300">5 分・分割</option><option value="3600">60 分・分割</option></select><button id="close">閉じる</button>
 <a id="download" download hidden>録画を保存</a><span id="hint" class="muted"></span></div>
+<label id="trialOption" hidden><input id="tryMic" type="checkbox"> 15秒の録音チェック　静かに待つ → 3回打球または手拍子 → 声を出す</label>
+<p id="micStatus" role="status" hidden></p>
 <section id="courtSetup" hidden><h2>コート練習（試験）</h2>
 <div class="row"><select id="courtMode" aria-label="コート練習の種類">
 <option value="record">録画のみ</option><option value="observe">録画 ＋ 後方AI記録（指導なし）</option><option value="drill">録画 ＋ 後方AI・左右反復</option></select></div>
 <p id="modeHelp"></p>
-<p class="muted">約1分ずつこのブラウザに保存。切替時に映像が抜ける場合があります。画面を開いたまま使い、終了後は各動画を端末に保存してください。</p>
+<label id="zoneOptions" hidden>最初に探す範囲
+<select id="startZone"><option value="left">左</option><option value="center" selected>中央</option><option value="right">右</option></select></label>
+<label id="homeOptions" hidden>戻る位置
+<select id="homeChoice"><option value="">自動（緑の帯の中）</option>
+<option value="0.3">左から30%</option><option value="0.4">左から40%</option><option value="0.5">中央 50%</option>
+<option value="0.6">左から60%</option><option value="0.7">左から70%</option></select></label>
+<p class="muted">約1分ずつこのブラウザに保存。マイク録音時は音の抜けを減らすため、次の録画を少し早く始めます。切替時に映像や音が重なったり抜けたりする場合があります。画面を開いたまま使い、終了後は各動画を端末に保存してください。</p>
 <p id="spaceHint" class="muted"></p><p id="courtProgress"></p><p id="courtAI" role="status"></p></section>
 <section id="timing" hidden>
 <div class="row"><h2>打球音の候補を探す</h2><button id="scan" class="main">音声を解析</button>
 <button id="addMark">現在位置を追加</button><label class="btn compact end">記録を読込<input id="importMarks" class="file" type="file" accept=".json"></label></div>
+<section id="trialPanel" hidden><h2>録音チェック</h2>
+<p id="trialResult" role="status" style="white-space:pre-line"></p>
+<small>同じ距離で「標準」と「打球音優先」を試し、動画の消音を解除して聴き比べてください。閉じる前に必要な録画は保存してください。</small></section>
 <p class="muted" id="audioInfo" role="status">端末内で音声を解析します。壁や床の音も含むので、映像を見て分類してください。</p>
 <div id="editor" hidden>
+<label><input type="checkbox" id="localMotion"> 動き順にするとき、前後の平均以上に動く区間に仮候補を絞る（後方固定・試験）</label>
 <div class="row"><button class="compact" id="rankMotion">現在位置から20秒分を動き順に</button><span id="motionNote" class="muted">固定撮影向け。画面全体の変化を比べます。</span></div>
 <section id="playlist">
 <div class="row"><h2>スイングの連続再生</h2><label class="end"><input type="checkbox" id="verified"> 確認済みのみ</label></div>
@@ -99,6 +143,7 @@ details{margin:14px 0}summary{cursor:pointer;font-weight:650}details p{margin-to
 <small>候補の前1秒から後0.7秒までを元動画から再生します。区間が重なる場合は中間で分けます。印の分類や補正は下で変更できます。</small>
 </section>
 <div class="row"><select id="sensitivity" aria-label="候補の絞り込み"><option value="strict">強めの音</option><option selected value="standard">標準</option><option value="wide">広く拾う</option></select>
+<button id="nextExtra" class="compact" hidden>次の補助候補</button>
 <button id="earlier" aria-label="前の候補">◀</button><select id="events" aria-label="音の候補"></select><button id="later" aria-label="次の候補">▶</button><span id="ordinal" class="num"></span></div>
 <canvas id="wave" width="1200" height="120" aria-label="前後1秒の音量。クリックで再生位置を移動"></canvas>
 <div class="row"><button id="listen">前後を再生</button><button id="minus" class="compact">−33 ms</button><button id="plus" class="compact">＋33 ms</button>
@@ -721,20 +766,21 @@ const WallDrill=(()=>{
      return {x:last.x,y:last.y,scale:first.scale};
    };
  }
- function returnTimer({rear=false}={}){
+ function returnTimer({rear=false,guarded=false,home=null}={}){
    let previous=-Infinity,center=null,scale=null,stable=[],start=null,side=0,notified=false,lastCue=-Infinity;
+   let inside=-Infinity,walk=false,trail=[];
    return (t,point)=>{
      if(!Number.isFinite(t)||t<=previous)throw Error('Time must increase');
      const gap=t-previous;previous=t;
      const ok=point&&Number.isFinite(point.x)&&Number.isFinite(point.scale)&&point.scale>0;
-     if(!ok||gap>450){start=null;stable=[];if(!ok)return {state:'missing'}}
+     if(!ok||gap>450){start=null;stable=[];inside=-Infinity;trail=[];if(!ok)return {state:'missing'}}
      if(center===null){
        const first=stable[0];
        if(first&&(Math.abs(point.x-first.x)>.25*point.scale||
          rear&&(Math.abs(point.y-first.y)>.25*first.scale||Math.abs(point.scale/first.scale-1)>.15)))stable=[];
        stable.push({t,...point});
        if(t-stable[0].t<1000||stable.length<5)return {state:'calibrating'};
-       center=stable.reduce((a,b)=>a+b.x,0)/stable.length;
+       center=home??stable.reduce((a,b)=>a+b.x,0)/stable.length;
        scale=stable.reduce((a,b)=>a+b.scale,0)/stable.length;
      }
      if(Math.abs(point.scale/scale-1)>.45){start=null;return {state:'missing'}}
@@ -742,40 +788,127 @@ const WallDrill=(()=>{
      let returned;
      if(start!==null&&Math.abs(offset)<.65){returned=t-start;start=null}
      if(start!==null&&side!==Math.sign(offset))start=null;
-     if(start===null&&Math.abs(offset)>1){start=t;side=Math.sign(offset);notified=false}
+     const distance=Math.abs(offset);
+     if(distance<.65)inside=t;
+     if(start===null&&distance>1){
+       start=t;side=Math.sign(offset);notified=false;
+       walk=t-inside>500;inside=-Infinity;trail=[];
+     }
      const elapsed=start===null?0:t-start;
-     const cue=!notified&&elapsed>=1500&&t-lastCue>=5000;
+     let cue=!notified&&elapsed>=1500&&t-lastCue>=5000;
+     let cueHeld;
+     if(guarded&&start!==null){
+       trail.push({t,distance});
+       while(t-trail[0].t>600)trail.shift();
+       if(!notified&&elapsed>=1500){
+         // Decide once per excursion. Never replay a stale reminder after a pause.
+         notified=true;
+         const distances=trail.map(r=>r.distance);
+         if(!cue)cueHeld='cooldown';
+         else if(walk)cueHeld='walk';
+         else if(trail.length<3||t-trail[0].t<300)cueHeld='sparse';
+         else if(distance<=1||Math.max(...distances)-distance>=.2)cueHeld='returning';
+         else if(Math.max(...distances)-Math.min(...distances)<.2)cueHeld='still';
+         if(cueHeld)cue=false;
+       }
+     }
      if(cue){notified=true;lastCue=t}
-     return {state:start===null?'center':'outside',offset,elapsed,returned,cue,center,scale};
+     return {state:start===null?'center':'outside',offset,elapsed,returned,cue,center,scale,...(cueHeld?{cueHeld}:{})};
    };
  }
- // Only the inference window moves. All timer positions stay in source pixels.
- function rearTracker(w,h){
+ function rearBox(w,h,x=w/2){
    const width=Math.round(w/2),height=Math.round(h/2),top=Math.round(h*.1);
-   const timer=returnTimer({rear:true});
+   return {left:Math.max(0,Math.min(w-width,Math.round(x-width/2))),top,width,height};
+ }
+ function rearPoint({left,top,width,height},landmarks){
+   if(!landmarks)return {reason:'pose'};
+   const p=E.fromPose(landmarks,width,height),m=E.measure(p);
+   if(m.torso===null)return {reason:'torso'};
+   if(m.width===null)return {reason:'ankle'};
+   return {point:{x:left+p.hip[0],y:top+p.hip[1],scale:m.torso},pose:p};
+ }
+ // Only read this small patch on acquisition or a distant re-entry. No pixels enter the log.
+ function shirtColor(ctx,pose,scale){
+   const x=(pose.hip[0]+pose.shoulder[0])/2,y=(pose.hip[1]+pose.shoulder[1])/2;
+   const radius=Math.max(1,Math.round(scale*.1)),size=radius*2+1;
+   if(x<radius||y<radius||x+radius>=ctx.canvas.width||y+radius>=ctx.canvas.height)return null;
+   const {data}=ctx.getImageData(Math.floor(x)-radius,Math.floor(y)-radius,size,size);
+   const rgb=[0,0,0];
+   for(let i=0;i<data.length;i+=4)for(let k=0;k<3;k++)rgb[k]+=data[i+k];
+   return rgb.map(n=>n/(size*size));
+ }
+ // Observe uses continuity, never the return timer. A held point cannot move the window.
+ function observeTracker(w,h,{startZone='center'}={}){
+   const zone=['left','center','right'].indexOf(startZone);
+   if(zone<0)throw Error('invalid start zone');
+   const side=zone!==1,start=w*(zone+1)/4;
+   let previous=-Infinity,initial=null,last=null,lastTime,shirt=null,candidate=null,confirmations=0;
+   const box=()=>rearBox(w,h,last?.x??start);
+   const jump=(p,q)=>Math.abs(p.x-q.x)>1.4*q.scale||Math.abs(p.y-q.y)>q.scale;
+   const depth=(p,q)=>Math.abs(p.scale/q.scale-1)>.35;
+   function step(t,landmarks,sample){
+     if(!Number.isFinite(t)||t<=previous)throw Error('Time must increase');
+     const gap=previous!==-Infinity&&t-previous>450;
+     previous=t;
+     function hold(reason){
+       if(reason!=='confirm'){candidate=null;confirmations=0}
+       return {point:null,row:{state:'missing',reason,hipX:null,hipY:null,torso:null}};
+     }
+     const {point,reason,pose}=rearPoint(box(),landmarks);
+     if(reason)return hold(reason);
+     if(gap)return hold('gap');
+     const {x,y,scale}=point;
+     const changed=last&&depth(point,last);
+     // A different player can replace the original in the very same spot.
+     const reacquire=!!last&&(changed||jump(point,last)||(side&&t-lastTime>450));
+     if(reacquire){
+       // A final crouched pose may be a poor scale reference after a prolonged loss.
+       if(t-lastTime<=450||!shirt)return hold(changed?'depth':'jump');
+       if(depth(point,initial)||Math.abs(y-initial.y)>initial.scale)return hold('depth');
+       const rgb=sample?.(pose,scale);
+       if(!rgb||Math.hypot(...rgb.map((v,k)=>v-shirt[k]))>45)return hold('shirt');
+     }
+     if(candidate&&(candidate.reacquire!==reacquire||jump(point,candidate)||depth(point,candidate)))confirmations=0;
+     candidate={...point,reacquire};
+     if(++confirmations<(reacquire?3:2))return hold('confirm');
+     if(!last){
+       shirt=sample?.(pose,scale);
+       if(side&&!shirt)return hold('shirt');
+       initial=point;
+     }
+     candidate.reacquire=false;
+     last=point;lastTime=t;
+     return {point,row:{state:'observed',hipX:x,hipY:y,torso:scale}};
+   }
+   return {box,step};
+ }
+ // Only the inference window moves. All timer positions stay in source pixels.
+ function rearTracker(w,h,{guarded=false,centerFraction=null}={}){
+   if(centerFraction!==null&&(!Number.isFinite(centerFraction)||centerFraction<.3||centerFraction>.7))throw Error('invalid home');
+   const home=centerFraction===null?null:w*centerFraction;
+   const timer=returnTimer({rear:true,guarded,home});
    let last=null,previous=null,reference=null;
    function box(){
-     const x=reference&&last?last.x:w/2;
-     return {left:Math.max(0,Math.min(w-width,Math.round(x-width/2))),top,width,height};
+     return rearBox(w,h,reference&&last?last.x:home??w/2);
    }
    function step(t,landmarks){
-     const {left}=box(),p=E.fromPose(landmarks,width,height),m=E.measure(p);
+     const {point,reason,pose}=rearPoint(box(),landmarks);
      const gap=previous!==null&&t-previous>450;
      previous=t;
      function hold(reason,point=null){
        last=null;
        return {point,target:reference,row:{...timer(t,null),reason}};
      }
-     if(!landmarks)return hold('pose');
-     if(m.torso===null)return hold('torso');
-     if(m.width===null)return hold('ankle');
-     const point={x:left+p.hip[0],y:top+p.hip[1],scale:m.torso};
+     if(reason)return hold(reason);
      if(gap)return hold('gap');
      const {x,y,scale}=point;
      if(last&&(Math.abs(x-last.x)>1.4*last.scale||Math.abs(y-last.y)>last.scale))return hold('jump');
      if(reference&&(Math.abs(scale/reference.scale-1)>.35||Math.abs(y-reference.y)>reference.scale))return hold('depth');
+     if(guarded&&reference&&(y-reference.y>.5*reference.scale||pose.hip[1]-pose.shoulder[1]<.75*reference.scale))
+       return hold('posture');
      // After a loss, require re-entry near the original center. Identity is unknown.
-     const away=reference?(!last&&Math.abs(x-reference.x)>=.65*reference.scale):Math.abs(x-w/2)>w*.1;
+     const away=reference?(!last&&Math.abs(x-reference.x)>=.65*reference.scale):
+       home!==null?Math.abs(x-home)>.25*scale:Math.abs(x-w/2)>w*.1;
      if(away)return hold('align',point);
      const row=timer(t,point);
      if(!reference&&Number.isFinite(row.center))reference={x:row.center,y,scale:row.scale};
@@ -784,10 +917,13 @@ const WallDrill=(()=>{
    }
    return {box,step};
  }
- function summarize(rows){
+ function hasPose(r){return !['pose','torso','ankle'].includes(r.reason)}
+ function summarize(rows,practice){
    const times=rows.map(r=>r.returned).filter(Number.isFinite);
-   return {samples:rows.length,valid:rows.filter(r=>['center','outside'].includes(r.state)).length,
+   const stats={samples:rows.length,valid:rows.filter(r=>['center','outside'].includes(r.state)).length,
      cues:rows.filter(r=>r.cue).length,returns:times.length,meanMs:times.length?Math.round(times.reduce((a,b)=>a+b,0)/times.length):null};
+   if(practice==='observe')stats.recorded=rows.filter(r=>[r.hipX,r.hipY,r.torso].every(Number.isFinite)).length;
+   return stats;
  }
  function compareShots(shots){
    const rows=shots.map(({ref,simple,ai})=>{
@@ -821,7 +957,7 @@ const WallDrill=(()=>{
      torso:{simple:torsoErrors('simple'),ai:torsoErrors('ai')},
      paired:{n:both(a).length,simple:mean(both(a)),ai:mean(both(b))},rows};
  }
- return {shirtTracker,returnTimer,rearTracker,summarize,compareShots};
+ return {shirtTracker,returnTimer,rearTracker,observeTracker,shirtColor,hasPose,summarize,compareShots};
 })();
 if(typeof module!=='undefined')module.exports=WallDrill;
 
@@ -852,9 +988,9 @@ const WallTiming=(()=>{
      }
      levels[k]=energy(power/size);edges[k]=energy(sharp/size);
    }
-   const events=[];
+   const events=[],extras=[];
    // Use local noise on both sides. Ignore the immediate ring and merge echoes.
-   for(let i=3;i<count-3;i++){
+   for(let i=1;i<count-1;i++){
      if(edges[i]<-68||levels[i]<-60||edges[i]<=edges[i-1]||edges[i]<edges[i+1])continue;
      let largest=true;
      for(let j=Math.max(i-5,0);j<=Math.min(i+5,count-1);j++)if(edges[j]>edges[i]){largest=false;break}
@@ -868,18 +1004,100 @@ const WallTiming=(()=>{
      const hi=edges[i]-Math.max(-86,median(fine));
      const level=Math.max(levels[i-1],levels[i],levels[i+1]);
      const lift=level-Math.max(-73,median(floor));
-     if(hi<10||lift<4.5||edges[i]-edges[i-3]<5||edges[i]-edges[i+3]<4)continue;
+     if(hi<10||lift<4.5)continue;
+     const edge=i<3||i>=count-3;
+     const sharp=!edge&&edges[i]-edges[i-3]>=5&&edges[i]-edges[i+3]>=4;
      const rank=hi>=20&&lift>=15?2:hi>=15&&lift>=10?1:0;
      const ms=Math.round(i*hop),last=events.at(-1);
      const row={ms,rank,lift:Math.round(lift*10)/10,sharp:Math.round(hi*10)/10,adjust:0,tag:'pending'};
+     if(!sharp){
+       // Optional review only. Use real samples on both sides, never pad missing audio.
+       if(rank!==2||edges[i]-levels[i]<-13)continue;
+       if(edge){
+         const before=edges[Math.max(0,i-3)],after=edges[Math.min(count-1,i+3)];
+         if(edges[i]-Math.max(before,after)<8)continue;
+       }else{
+         if(i<20||i+20>=count)continue;
+         const rise=edges[i]-edges[i-3],fall=edges[i]-edges[i+3];
+         if(Math.min(rise,fall)<1||Math.max(rise,fall)>6)continue;
+         // Reject a train of similarly loud peaks, even if the local median is quiet.
+         const around=Math.max(...edges.subarray(i-20,i-10),...edges.subarray(i+11,i+21));
+         if(edges[i]-around<12)continue;
+         const side=d=>median([7,8,9,10].map(j=>edges[i+j*d]));
+         if(edges[i]-Math.max(side(-1),side(1))<9)continue;
+       }
+       extras.push({...row,rank:0,supplement:edge?'edge':'ring'});
+       continue;
+     }
      if(last&&ms-last.ms<130){
        if(rank>last.rank||rank===last.rank&&lift+hi>last.lift+last.sharp+4)events[events.length-1]=row;
      }else events.push(row);
    }
+   // Keep ordinary peaks and their original ranking even if the extra is louder.
+   let j=0;
+   const add=[];
+   for(const r of extras){
+     while(j<events.length&&events[j].ms<=r.ms-130)j++;
+     if(j<events.length&&events[j].ms<r.ms+130)continue;
+     const last=add.at(-1);
+     if(!last||r.ms-last.ms>=130)add.push(r);
+     else if(r.sharp+r.lift>last.sharp+last.lift)add[add.length-1]=r;
+   }
+   if(add.length){events.push(...add);events.sort((a,b)=>a.ms-b.ms)}
    return {events,levels,hop};
  }
  const time=r=>r.ms+(r.adjust||0);
  const select=(rows,mode)=>rows.filter(r=>r.manual||r.tag!=='pending'||r.adjust&&!r.batch||r.aligned||r.rank>=modes[mode]);
+ // 16 kHz mono, read only the candidate nearest the split. Copy the patch to release the recording.
+ function boundarySound(data,side){
+   const start=side==='start';
+   const events=analyze([data],16000).events;
+   const r=start?events[0]:events.at(-1);
+   if(!r)return null;
+   const k=r.ms*16;
+   if((start?k:data.length-k)>1600||k<80||k+160>data.length)return null;
+   return {side,ms:r.ms,samples:data.slice(k-80,k+160)};
+ }
+ function sameBoundarySound(a,b){
+   if(a?.side!=='end'||b?.side!=='start'||a.samples.length!==240||b.samples.length!==240)return false;
+   const scores=[];
+   for(let lag=-60;lag<=60;lag++){
+     let x=0,y=0,xx=0,yy=0,xy=0;
+     for(let k=60;k<180;k++){
+       const u=a.samples[k],v=b.samples[k+lag];
+       x+=u;y+=v;xx+=u*u;yy+=v*v;xy+=u*v;
+     }
+     const u=xx-x*x/120,v=yy-y*y/120;
+     scores.push(Math.min(u,v)>1e-5?(xy-x*y/120)/Math.sqrt(u*v):0);
+   }
+   const best=Math.max(...scores),at=scores.indexOf(best);
+   return best>=.85&&!scores.some((r,i)=>Math.abs(i-at)>8&&r>=best-.1);
+ }
+ // User-guided 15 s test. Leave gaps around each instruction change.
+ function micTrial({levels,events,hop}){
+   if(!(hop>0)||levels.length*hop<14000)return null;
+   const rows=select(events,'standard'),out=[];
+   for(const [start,end] of [[1000,3000],[4000,10000],[11000,14000]]){
+     const values=levels.subarray(Math.ceil(start/hop),Math.floor(end/hop));
+     const peak=Math.max(...values);
+     if(!Number.isFinite(peak))return null;
+     out.push({db:Math.round(peak),count:rows.filter(r=>r.ms>=start&&r.ms<end).length});
+   }
+   return out;
+ }
+ function mergeAnalysis(events,rows,duration){
+   const kept=rows.filter(r=>r.manual||r.tag!=='pending'||r.adjust||r.aligned);
+   const used=new Set(kept.map(r=>r.ms));
+   const times=kept.map(time).sort((a,b)=>a-b);
+   let i=0;
+   const fresh=events.filter(r=>{
+     if(r.ms>duration||used.has(r.ms))return false;
+     if(!r.supplement)return true;
+     while(i<times.length&&times[i]<=r.ms-130)i++;
+     return i===times.length||times[i]>=r.ms+130;
+   });
+   return fresh.concat(kept).sort((a,b)=>a.ms-b.ms);
+ }
  function calibration(rows){
    const a=rows.filter(r=>r.aligned&&!r.batch&&!r.manual&&r.tag==='hit').map(r=>r.adjust);
    const center=Math.round(median(a));
@@ -911,6 +1129,7 @@ const WallTiming=(()=>{
        seen.has(r.ms)||!Number.isSafeInteger(r.adjust)||Math.abs(r.adjust)>500||time(r)<0||time(r)>durationMs)throw Error('時刻か分類を読み取れません。');
      seen.add(r.ms);
      return {ms:r.ms,adjust:r.adjust,tag:r.tag,manual:r.manual===true,rank:[0,1,2].includes(r.rank)?r.rank:0,
+       ...(!r.manual&&r.rank===0&&['edge','ring'].includes(r.supplement)?{supplement:r.supplement}:{}),
        batch:r.batch===true&&!r.manual,aligned:r.aligned===true&&!r.batch&&!r.manual,
        lift:Number.isFinite(r.lift)?r.lift:null,sharp:Number.isFinite(r.sharp)?r.sharp:null};
    });
@@ -925,14 +1144,14 @@ const WallTiming=(()=>{
    for(let i=0;i<a.length;i+=4)if(Math.abs(delta(i)-shift)>30)count++;
    return Math.round(count*40000/a.length)/100;
  }
- return {analyze,select,time,summary,pack,unpack,motion,calibration,shift};
+ return {analyze,micTrial,boundarySound,sameBoundarySound,mergeAnalysis,select,time,summary,pack,unpack,motion,calibration,shift};
 })();
 if(typeof module!=='undefined')module.exports=WallTiming;
 
 // Create non-overlapping playback windows. Never mutate the user's event labels.
 const WallSegments=(()=>{
  const time=r=>r.ms+(r.adjust||0);
- function split(rows,duration,motion=null,onlyConfirmed=false){
+ function split(rows,duration,motion=null,onlyConfirmed=false,baseline=null){
    const ordered=rows.filter(r=>time(r)>=0&&time(r)<duration).sort((a,b)=>time(a)-time(b));
    const accepted=ordered.filter(r=>r.tag==='hit').map(time);
    const chosen=[];
@@ -955,9 +1174,12 @@ const WallSegments=(()=>{
          chosen[chosen.length-1]=candidate;
      }else chosen.push(candidate);
    }
-   return chosen.map((c,i)=>({...c,
-     start:Math.max(c.at-1000,i?Math.ceil((chosen[i-1].at+c.at)/2):0),
-     end:Math.min(c.at+700,i<chosen.length-1?Math.ceil((chosen[i+1].at+c.at)/2):duration)
+   // Apply after grouping so a rejected suggestion cannot promote a weaker echo.
+   const kept=baseline?chosen.filter(c=>c.confirmed||Number.isFinite(c.motion)&&
+     Number.isFinite(baseline.get(c.ms))&&c.motion>=baseline.get(c.ms)):chosen;
+   return kept.map((c,i)=>({...c,
+     start:Math.max(c.at-1000,i?Math.ceil((kept[i-1].at+c.at)/2):0),
+     end:Math.min(c.at+700,i<kept.length-1?Math.ceil((kept[i+1].at+c.at)/2):duration)
    }));
  }
  function assess(predictions,labels,tolerance=80){
@@ -978,8 +1200,11 @@ if(typeof module!=='undefined')module.exports=WallSegments;
 
 // One recorder per playable part. A timeslice alone may lack a container header.
 class CourtCapture{
- constructor({duration,make,save,rescue,finish,snapshot=()=>null,now=()=>performance.now(),schedule=(fn,ms)=>setTimeout(fn,ms)}){
-   Object.assign(this,{duration,make,save,rescue,finish,snapshot,now,schedule});
+ // A short lead reduces encoder gaps. Longer overlaps can duplicate impact candidates.
+ static audioLeadMs=40;
+ constructor({duration,make,save,rescue,finish,audio=false,leadMs=CourtCapture.audioLeadMs,snapshot=()=>null,cameraTime=()=>null,now=()=>performance.now(),schedule=(fn,ms)=>setTimeout(fn,ms)}){
+   Object.assign(this,{duration,make,save,rescue,finish,snapshot,cameraTime,now,schedule});
+   this.leadMs=audio?leadMs:0;
    this.partMs=60000;
    this.count=this.number=this.bytes=0;
  }
@@ -991,16 +1216,49 @@ class CourtCapture{
    if(this.done)return;
    this.reason??=reason;
    clearTimeout(this.alarm);
+   this.cancelLead();
    if(this.current?.state==='recording')this.current.stop();
+ }
+ create(){
+   const rec=this.make(),chunks=[];
+   rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+   // Record both clocks when constructing this encoder, including an early handoff.
+   return {rec,chunks,startElapsedMs:Math.round(this.now()-this.started),cameraStartMs:this.cameraTime()};
+ }
+ cancelLead(){
+   clearTimeout(this.prepareAlarm);
+   const rec=this.prepared?.rec;
+   this.prepared=null;
+   if(rec?.state==='recording')rec.stop();
+ }
+ prepare(primary){
+   if(this.reason||this.pending||primary!==this.current||primary.state!=='recording')return;
+   // A second hardware encoder is optional. Keep the primary intact on failure.
+   const fallback=()=>{
+     this.leadMs=0;
+     this.cancelLead();
+   };
+   try{
+     const {rec}=this.prepared=this.create();
+     rec.onstop=rec.onerror=()=>{if(this.prepared?.rec===rec)fallback()};
+     rec.start(1000);
+   }catch{fallback()}
  }
  next(){
    try{
-     const rec=this.current=this.make(),chunks=[];
+     if(this.prepared&&this.prepared.rec.state!=='recording'){
+       this.leadMs=0;
+       this.cancelLead();
+     }
+     const ready=this.prepared;
+     this.prepared=null;
+     const {rec,chunks,startElapsedMs,cameraStartMs}=ready||this.create();
+     this.current=rec;
      let boundary=false;
-     rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
      rec.onerror=()=>this.stop('encoder');
      rec.onstop=()=>{
        clearTimeout(this.alarm);
+       clearTimeout(this.prepareAlarm);
        this.current=null;
        const elapsed=Math.round(this.now()-this.started);
        if(!boundary)this.reason??='interrupted';
@@ -1010,7 +1268,9 @@ class CourtCapture{
          if(!this.failed)this.reason='empty';
          this.end();return;
        }
-       const part={number:++this.number,elapsed,blob,log:this.snapshot()};
+       let log=null;
+       try{log=this.snapshot()}catch{} // A broken AI log must not block the video write.
+       const part={number:++this.number,elapsed,startElapsedMs,cameraStartMs,blob,log};
        // Stop at the next boundary rather than accumulating unsaved minutes in RAM.
        if(this.pending)this.reason??='slow';
        const write=async()=>{
@@ -1030,9 +1290,13 @@ class CourtCapture{
        if(this.reason)this.end();
        else this.next();
      };
-     rec.start(1000);
+     if(!ready)rec.start(1000);
      const remaining=this.duration-(this.now()-this.started);
+     if(this.leadMs>0&&remaining>this.partMs+50){
+       this.prepareAlarm=this.schedule(()=>this.prepare(rec),this.partMs-this.leadMs);
+     }
      this.alarm=this.schedule(()=>{
+       if(this.current!==rec||this.reason)return;
        boundary=true;
        if(remaining<=this.partMs)this.reason??='limit';
        if(rec.state==='recording')rec.stop();
@@ -1042,11 +1306,88 @@ class CourtCapture{
  async end(){
    if(this.done)return;
    this.done=true;
+   this.cancelLead();
    await this.pending;
    this.finish({count:this.count,bytes:this.bytes,reason:this.reason});
  }
 }
-if(typeof module!=='undefined')module.exports={CourtCapture};
+// Never infer completion from the number or length of saved files.
+function recordingStatus(list){
+ const parts=[...list].sort((a,b)=>a.number-b.number),missing=[];
+ let next=1;
+ for(const {number} of parts){
+   if(!Number.isSafeInteger(number)||number<next||number>60)throw Error('invalid part number');
+   for(;next<number;next++)missing.push(next);
+   next++;
+ }
+ const tail=parts.at(-1);
+ return {last:tail.number,elapsed:tail.elapsed,missing,reason:tail.stopReason??null,unsaved:tail.unsavedCount??null};
+}
+// v0.7.7 timestamps already refer to the full camera session, not to each file.
+function practiceLog(saved,{allowEmpty=false}={}){
+ const drill=typeof module==='undefined'?WallDrill:require('./drill.js');
+ const rows=[],parts=[],missingParts=[];
+ let practice,next=1,previousTime=-Infinity,previousEnd=-1;
+ for(const {group,number,elapsed,log,startElapsedMs,cameraStartMs} of [...saved].sort((a,b)=>a.number-b.number)){
+   if(!group||group!==saved[0].group||!Number.isSafeInteger(number)||number<next||number>60||
+      !Number.isFinite(elapsed)||elapsed<previousEnd)throw Error('invalid recording sequence');
+   for(;next<number;next++)missingParts.push(next);
+   next++;previousEnd=elapsed;
+   const first=rows.length;
+   if(log!=null){
+     if(log.schema!=='wall-drill/1'||log.method!=='live'||log.source!=='camera'||log.mode!=='rear'||
+        !['observe','drill'].includes(log.practice)||!Array.isArray(log.rows)||
+        (practice&&log.practice!==practice))throw Error('incompatible practice log');
+     practice=log.practice;
+     for(const row of log.rows){
+       if(!Number.isFinite(row.tMs)||row.tMs<=previousTime)throw Error('invalid time order');
+       previousTime=row.tMs;
+       rows.push(row);
+     }
+   }
+   const samples=rows.length-first;
+   const part={number,endElapsedMs:elapsed,firstRow:samples?first:null,samples};
+   if(log?.practice==='observe'&&['left','center','right'].includes(log.startZone))part.startZone=log.startZone;
+   if(log?.practice==='drill'&&'centerFraction' in log){
+     part.centerFraction=log.centerFraction;
+     part.heldCues=log.rows.filter(r=>r.cueHeld).length;
+   }
+   if(Number.isFinite(startElapsedMs)&&startElapsedMs>=0&&startElapsedMs<=elapsed)part.startElapsedMs=startElapsedMs;
+   if(Number.isFinite(cameraStartMs)&&cameraStartMs>=0)part.cameraStartMs=cameraStartMs;
+   parts.push(part);
+ }
+ if(!rows.length&&!allowEmpty)throw Error('no AI samples');
+ return {schema:'wall-drill/1',method:'live',source:'camera',mode:'rear',practice,
+   parts,missingParts,rows,summary:drill.summarize(rows,practice)};
+}
+function reviewPosition(part,row){
+ const start=part.cameraStartMs,t=row?.tMs;
+ return Number.isFinite(start)&&start>=0&&Number.isFinite(t)&&t>=start?t-start:null;
+}
+function practiceReview(saved,allowEmpty=true){
+ const drill=typeof module==='undefined'?WallDrill:require('./drill.js');
+ const log=practiceLog(saved,{allowEmpty});
+ const {parts,rows,practice}=log;
+ const details=parts.map((part,i)=>{
+   const {samples,firstRow,number}=part;
+   const slice=samples?rows.slice(firstRow,firstRow+samples):[];
+   const stats=drill.summarize(slice,practice);
+   const detected=samples?slice.filter(drill.hasPose).length:null;
+   const recorded=samples?stats.recorded??null:null;
+   const held=practice==='observe'?samples-stats.recorded:slice.filter(r=>r.state==='missing').length;
+   const gaps=[];
+   // Count a boundary gap once, on the later part. Never bridge absent logs or files.
+   const prev=parts[i-1];
+   let last=prev?.number===number-1&&prev.samples?rows[firstRow-1]?.tMs:null;
+   for(const [index,r] of slice.entries()){
+     if(Number.isFinite(last)&&r.tMs-last>450)gaps.push({index,ms:r.tMs-last});
+     last=r.tMs;
+   }
+   return {...part,...stats,recorded,detected,held:samples?held:null,gaps,rows:slice};
+ });
+ return {...log,parts:details};
+}
+if(typeof module!=='undefined')module.exports={CourtCapture,recordingStatus,practiceLog,practiceReview,reviewPosition};
 </script>
 <script>const examples=[];
 const validation=[];
@@ -1413,20 +1754,20 @@ function exportJSON(data,name){
  link.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));
  link.download='TenniMikke-'+name+'-'+Date.now()+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),5000);
 }
-function hasPose(r){return !['pose','torso','ankle'].includes(r.reason)}
+const hasPose=WallDrill.hasPose;
 function displayStats(){
  if(!session?.rows.length)return;
- const s=WallDrill.summarize(session.rows);
+ const s=WallDrill.summarize(session.rows,session.practice);
  $('summary').hidden=false;
  let detail='';
  if(session.mode==='rear'){
    const detected=session.rows.filter(hasPose).length;
-   if(session.practice==='observe')return set('stats','後方AI　姿勢取得 '+detected+'/'+s.samples+'　指導なし');
+   if(session.practice==='observe')return set('stats','後方AI　姿勢取得 '+detected+'/'+s.samples+'　腰記録 '+s.recorded+'/'+s.samples+'　指導なし');
    detail='後方AI　姿勢取得 '+detected+'/'+s.samples+'　'+(s.valid?'':'中央未設定　');
  }
  set('stats',detail+'復帰 '+s.returns+' 回　平均 '+fmt(s.meanMs===null?null:s.meanMs/1000,' 秒',2)+'　合図 '+s.cues+' 回　計測 '+s.valid+'/'+s.samples);
 }
-$('log').onclick=()=>exportJSON({...session,summary:WallDrill.summarize(session.rows)},'drill');
+$('log').onclick=()=>exportJSON({...session,summary:WallDrill.summarize(session.rows,session.practice)},'drill');
 function stopDrill(){
  drillId++;clearTimeout(loop);
  guide.hidden=true;guide.onclick=null;guide.className='';
@@ -1442,13 +1783,16 @@ function canvasSpace(){
  guide.width=Math.round(rect.width);guide.height=Math.round(rect.height);
  return {left,top,f};
 }
-function paintMarker(point,r,box,target){
+function paintMarker(point,r,box,target,observe=false,home=null){
  const {left,top,f}=canvasSpace();
  const center=target?.x??r?.center,scale=target?.scale??r?.scale;
  if(box){
    ink.lineWidth=2;ink.strokeStyle='#d7fa62';
    ink.strokeRect(left+box.left*f,top+box.top*f,box.width*f,box.height*f);
-   if(!Number.isFinite(center)){
+   if(!observe&&!Number.isFinite(center)&&home!==null){
+     const x=left+video.videoWidth*home*f;
+     ink.beginPath();ink.moveTo(x,top+box.top*f);ink.lineTo(x,top+(box.top+box.height)*f);ink.stroke();
+   }else if(!observe&&!Number.isFinite(center)){
      ink.fillStyle='rgba(95,255,192,.17)';
      ink.fillRect(left+video.videoWidth*.4*f,top+box.top*f,video.videoWidth*.2*f,box.height*f);
    }
@@ -1464,20 +1808,25 @@ function paintMarker(point,r,box,target){
  }
 }
 function voices(){return window.speechSynthesis?.getVoices().find(v=>v.localService&&/^ja/i.test(v.lang))}
-function announce(text,test=false){
- if(!test&&(!$('voice').checked||(court&&court.mode!=='drill')))return;
+function announce(text,test=false,row=null){
+ const mark=status=>{if(row)row.voiceStatus=status};
+ if(!test&&(!$('voice').checked||(court&&court.mode!=='drill')))return mark('off');
  const voice=voices();
  if(!voice||speechSynthesis.speaking){
    if(test)set('voiceResult',voice?'再生中です。少し待ってください。':'端末の日本語音声が見つかりません。少し待って再試行してください。');
-   return;
+   return mark(voice?'busy':'unavailable');
  }
  try{
    const u=new SpeechSynthesisUtterance(text);u.voice=voice;u.lang='ja-JP';
    if(test)set('voiceResult','音声テストを開始しました。音量を確認してください。');
-   u.onerror=()=>set('voiceResult','日本語音声を再生できませんでした。');
+   const requested=performance.now();
+   mark('requested');
+   u.onstart=()=>{mark('started');if(row)row.voiceDelayMs=Math.round(performance.now()-requested)};
+   u.onend=()=>mark('ended');
+   u.onerror=()=>{mark('error');set('voiceResult','日本語音声を再生できませんでした。')};
    speechSynthesis.speak(u);
    return true;
- }catch{set('voiceResult','日本語音声を再生できませんでした。')}
+ }catch{mark('error');set('voiceResult','日本語音声を再生できませんでした。')}
 }
 $('testVoice').onclick=()=>announce('テニミッケ、音声テストです',true);
 voices();
@@ -1500,19 +1849,32 @@ function aiPoint(){
  const m=measure(p);
  return m.ratio===null?null:{x:p.hip[0],y:p.hip[1],scale:m.torso};
 }
-function rearReader(){
- const w=video.videoWidth,h=video.videoHeight,tracker=WallDrill.rearTracker(w,h);
+function rearReader(observe){
+ const w=video.videoWidth,h=video.videoHeight;
+ const tracker=observe?WallDrill.observeTracker(w,h,{startZone:court.startZone}):WallDrill.rearTracker(w,h,{
+   guarded:court?.mode==='drill',centerFraction:court?.centerFraction??null
+ });
  const crop=document.createElement('canvas'),g=crop.getContext('2d');
  crop.width=tracker.box().width;crop.height=tracker.box().height;
  return t=>{
    if(video.videoWidth!==w||video.videoHeight!==h)throw Error('画角が変わりました。再度開始してください。');
    const box=tracker.box(),{left,top,width,height}=box;
    g.drawImage(video,left,top,width,height,0,0,width,height);
-   return {...tracker.step(t,model.detect(crop).landmarks[0]),box};
+   return {...tracker.step(t,model.detect(crop).landmarks[0],(p,s)=>WallDrill.shirtColor(g,p,s)),box};
  };
 }
 const rearReasons={pose:'姿勢を検出できません',torso:'肩・腰を確認できません',ankle:'両足首を確認できません',
-  gap:'計測が途切れました',jump:'位置が急変しました',depth:'距離が変わりました',align:'中央に合わせてください'};
+  shirt:'ウェアの色を確認できません',posture:'腰の高さ・姿勢が変化しました',
+  gap:'計測が途切れました',jump:'位置が急変しました',depth:'大きさや高さが変わりました',align:'中央に合わせてください',confirm:'姿勢を確認中'};
+const cueReasons={still:'移動が小さい',walk:'中央からの移動が遅い',sparse:'計測不足',returning:'復帰方向',cooldown:'直前の合図から5秒以内'};
+function cueDetail(r){
+ if(r.cueHeld)return '　合図保留（'+cueReasons[r.cueHeld]+'）';
+ if(!r.cue||!Number.isFinite(r.cueDelayMs))return '';
+ const voice={off:'音声オフ',busy:'他の音声を再生中',unavailable:'日本語音声なし',interval:'音声間隔内',
+   requested:'発声要求',started:'開始通知',ended:'終了通知',error:'音声エラー'};
+ return '　合図判定 +'+r.cueDelayMs+' ms　'+(voice[r.voiceStatus]||'音声不明')+
+   (Number.isFinite(r.voiceDelayMs)?'（開始通知まで '+r.voiceDelayMs+' ms）':'');
+}
 async function startDrill(id){
  if(running){stopDrill();return}
  endSnippet();
@@ -1521,6 +1883,7 @@ async function startDrill(id){
  const seq=++drillId,isCamera=!!stream,coach=WallDrill.returnTimer();
  const rear=id==='live'&&(!!court||$('rear').checked);
  const observe=court?.mode==='observe';
+ const guarded=court?.mode==='drill';
  running=true;active=id;controls();voices();status('');
  set(id,'計測を停止');guide.hidden=false;
  const fail=e=>{if(seq===drillId){
@@ -1536,6 +1899,8 @@ async function startDrill(id){
    if(rear)session.mode='rear';
    if(court){
      court.session=session;session.practice=court.mode;
+     if(observe)session.startZone=court.startZone;
+     if(guarded)session.centerFraction=court.centerFraction;
      set('courtAI',observe?'後方AI記録中・指導なし':'後方AI計測中・音声は下の設定で切替');
    }
    $('summary').hidden=true;
@@ -1550,15 +1915,20 @@ async function startDrill(id){
        if(video.readyState>=2&&t>last){
          last=t;
          const reading=pointFn(t),p=rear?reading.point:reading,r=rear?reading.row:coach(t,p);
-         paintMarker(p,r,reading?.box,reading?.target);
-         const tracked=p&&r.state!=='missing';
-         const row=observe?{state:r.state,reason:r.reason,hipX:tracked?p.x:null,hipY:tracked?p.y:null,torso:tracked?p.scale:null}:r;
-         session.rows.push({tMs:t,relativeMs:t-drillStarted,...row});
+         paintMarker(p,r,reading?.box,reading?.target,observe,court?.centerFraction);
+         const row={tMs:t,relativeMs:t-drillStarted,...r};
+         session.rows.push(row);
          if(!observe&&Number.isFinite(r.center)&&!ready){ready=true;announce('スタート')}
          const now=performance.now();
-         if(!observe&&r.cue&&now-lastSpoken>=Number($('voiceInterval').value)*1000&&announce('中央へ戻ろう'))lastSpoken=now;
-         const label={missing:'追跡保留',calibrating:'中央で静止',center:'中央',outside:r.elapsed>=1500?'中央へ戻ろう':'移動中'};
-         const message=observe?(tracked?'姿勢を記録中':'姿勢を確認中'):(rearReasons[r.reason]||label[r.state]);
+         if(!observe&&r.cue){
+           if(guarded)row.cueDelayMs=r.elapsed-1500;
+           if(now-lastSpoken>=Number($('voiceInterval').value)*1000){
+             if(announce('中央へ戻ろう',false,guarded?row:null))lastSpoken=now;
+           }else if(guarded)row.voiceStatus='interval';
+         }
+         const prompt=guarded?r.cue:r.elapsed>=1500;
+         const label={missing:'追跡保留',calibrating:'中央で静止',center:'中央',outside:prompt?'中央へ戻ろう':r.elapsed>=1500?'中央の外':'移動中'};
+         const message=rearReasons[r.reason]||(observe?'腰の位置を記録中':label[r.state]);
          if(rear){set('rearStatus',message);$('rearStatus').hidden=false}
          set('liveStatus',message+(r.offset==null?'':'　横移動 '+fmt(r.offset,' 倍'))+($('voice').checked&&!voices()?'（日本語音声なし）':''));
          if(session.rows.length%(court?30:5)===0||r.returned||r.cue)displayStats();
@@ -1571,7 +1941,7 @@ async function startDrill(id){
  try{
    if(id==='live'){
      set('liveStatus','モデルを準備中…');await prepareAI();
-     if(seq===drillId)await begin(rear?rearReader():aiPoint);
+     if(seq===drillId)await begin(rear?rearReader(observe):aiPoint);
    }else if(isCamera){
      const target=performance.now()+7000;
      function countdown(){
@@ -1603,9 +1973,9 @@ const timing=WallTiming;
 const tagNames={pending:'未分類',hit:'打球',wall:'壁',bounce:'バウンド',other:'その他'};
 let sourceFile=null,signal=null,marks=[],filtered=[],selected=null,clipSignal=null;
 let snippetTimer=null,motionWindow=null;
-const motionScores=new Map();
+const motionScores=new Map(),motionBaseline=new Map();
 function clearMotion(){
- motionWindow=null;motionScores.clear();
+ motionWindow=null;motionScores.clear();motionBaseline.clear();
  set('rankMotion','現在位置から20秒分を動き順に');set('motionNote','固定撮影向け。画面全体の変化を比べます。');
 }
 const durationMs=()=>Math.round(video.duration*1000);
@@ -1620,7 +1990,7 @@ function endSnippet(){
  set('listen','前後を再生');
 }
 function resetReview(file=null){
- $('verified').checked=false;
+ $('localMotion').checked=$('verified').checked=false;
  clearMotion();
  endSnippet();sourceFile=file;signal=null;marks=[];filtered=[];selected=null;
  $('editor').hidden=true;$('sensitivity').value='standard';$('backToSource').hidden=true;
@@ -1638,11 +2008,11 @@ function lockReview(){
  $('syncClear').hidden=!applied.length;
  set('syncInfo',cal.n+'球を補正済み　'+(cal.ms!==null?'中央値 '+signed(cal.ms):cal.n<3?'あと'+(3-cal.n)+'球':'ずれが揃わないため保留')+
    (applied.length?'　適用中 '+applied.length+'件（'+signed(applied[0].adjust)+'）':''));
- if(!selected)for(const e of $('editor').querySelectorAll('button:not(#saveMarks,#rankMotion),#events'))e.disabled=true;
+ if(!selected)for(const e of $('editor').querySelectorAll('button:not(#saveMarks,#rankMotion,#nextExtra),#events'))e.disabled=true;
  $('backToSource').disabled=busy||!!pending;
  $('useFrame').hidden=!clipSignal?.linked||$('backToSource').hidden||!sourceFile||!selected||selected.ms!==clipSignal.peak;
  $('useFrame').disabled=busy||!!pending||!selected||Math.abs(Math.round(times[index])-selected.ms)>500;
- $('mic').disabled=busy||!$('preview').hidden;
+ $('micMode').disabled=$('mic').disabled=busy||!$('preview').hidden;
  lockPlaylist(off);
 }
 function paintWave(id,data,start,span,peak,cursor,reference){
@@ -1708,8 +2078,11 @@ function refresh(choice,jump=true,fromSequence=false){
  if(motionWindow)filtered=filtered.filter(r=>motionScores.has(r.ms)).sort((a,b)=>motionScores.get(b.ms)-motionScores.get(a.ms));
  selected=filtered.includes(choice)?choice:filtered.reduce((best,r)=>!best||Math.abs(timing.time(r)-playerMs())<Math.abs(timing.time(best)-playerMs())?r:best,null);
  $('editor').hidden=!marks.length;
+ const nExtra=marks.filter(r=>r.supplement&&r.tag==='pending').length;
+ $('nextExtra').hidden=!nExtra;
+ set('nextExtra','次の補助候補（未分類 '+nExtra+' 件）');
  const list=$('events');list.replaceChildren();
- filtered.forEach((row,i)=>list.add(new Option(timestamp(timing.time(row))+'　'+tagNames[row.tag]+(motionWindow?'　'+motionScores.get(row.ms)+'%':''),i)));
+ filtered.forEach((row,i)=>list.add(new Option(timestamp(timing.time(row))+'　'+tagNames[row.tag]+(row.supplement==='ring'?'・響き':row.supplement==='edge'?'・区間端':'')+(motionWindow?'　'+motionScores.get(row.ms)+'%':''),i)));
  const i=filtered.indexOf(selected);list.selectedIndex=i;
  set('ordinal',(i+1)+' / '+filtered.length);
  for(const e of $('tags').querySelectorAll('[data-tag]'))e.setAttribute('aria-pressed',String(selected?.tag===e.dataset.tag));
@@ -1729,12 +2102,30 @@ $('wave').onclick=e=>{
 video.addEventListener('timeupdate',drawEditor);
 video.addEventListener('seeked',drawEditor);
 $('events').onchange=e=>refresh(filtered[+e.target.value]);
+$('nextExtra').onclick=()=>{
+ const extra=marks.filter(r=>r.supplement&&r.tag==='pending').sort((a,b)=>timing.time(a)-timing.time(b));
+ if(!extra.length)return;
+ const next=extra.find(r=>timing.time(r)>(selected?timing.time(selected):playerMs()))||extra[0];
+ clearMotion();$('sensitivity').value='wide';refresh(next);
+ set('audioInfo','補助候補です。前後の映像で打球か確認してください。区間端は隣の動画と重複することがあります。');
+};
 $('earlier').onclick=()=>refresh(filtered[filtered.indexOf(selected)-1]);
 $('later').onclick=()=>refresh(filtered[filtered.indexOf(selected)+1]);
 $('sensitivity').onchange=()=>{clearMotion();refresh(selected)};
+function describeMotion(){
+ const {start,end,local}=motionWindow;
+ set('motionNote',timestamp(start)+'〜'+timestamp(end)+'　変化した画素の割合が大きい順'+(local?'。端など前後を比較できない仮候補も除きます。チェックを外すと同じ範囲の通常の候補に戻ります。':''));
+}
+$('localMotion').onchange=()=>{
+ if(motionWindow&&Object.hasOwn(motionWindow,'local')){
+   motionWindow.local=$('localMotion').checked;describeMotion();
+ }else clearMotion();
+ refresh(selected,false);
+};
 $('rankMotion').onclick=()=>job(async()=>{
  if(motionWindow){clearMotion();refresh(selected);return}
  endSnippet();video.pause();
+ const local=$('localMotion').checked;
  const start=playerMs(),end=Math.min(start+20000,durationMs());
  const rows=filtered.filter(r=>timing.time(r)>=start-50&&timing.time(r)<end);
  if(!rows.length){set('motionNote','この範囲に候補がありません。位置を変えてください。');return}
@@ -1748,12 +2139,19 @@ $('rankMotion').onclick=()=>job(async()=>{
  try{
    for(const r of rows){
      set('motionNote','映像を比較中　'+(motionScores.size+1)+' / '+rows.length);
-     const before=await read(timing.time(r)-120),after=await read(timing.time(r)+70);
+     const t=timing.time(r),compare=local&&t>=310&&t+260<=durationMs()-10;
+     const early=compare?await read(t-310):null;
+     const before=await read(t-120),after=await read(t+70);
+     if(compare){
+       const late=await read(t+260);
+       // Three equal 190 ms intervals. Compare in hundredths of a percentage point.
+       motionBaseline.set(r.ms,Math.round((timing.motion(early,before)+timing.motion(after,late))*100)/200);
+     }
      motionScores.set(r.ms,timing.motion(before,after));
    }
-   motionWindow={start,end};
+   motionWindow=local?{start,end,local}: {start,end};
    set('rankMotion','全候補の時刻順に戻す');
-   set('motionNote',timestamp(start)+'〜'+timestamp(end)+'　変化した画素の割合が大きい順');
+   describeMotion();
    refresh([...rows].sort((a,b)=>motionScores.get(b.ms)-motionScores.get(a.ms))[0]);
  }catch(e){clearMotion();gotoMs(start);throw e}
  finally{video.controls=true}
@@ -1822,13 +2220,12 @@ $('scan').onclick=()=>job(async()=>{
  try{
    const decoded=await new OfflineAudioContext(1,1,16000).decodeAudioData(await sourceFile.arrayBuffer());
    const data=timing.analyze(Array.from({length:decoded.numberOfChannels},(_,i)=>decoded.getChannelData(i)),decoded.sampleRate);
-   const kept=marks.filter(r=>r.manual||r.tag!=='pending'||r.adjust||r.aligned);
    clearMotion();signal=data;
-   const used=new Set(kept.map(r=>r.ms));
-   marks=data.events.filter(r=>r.ms<=durationMs()&&!used.has(r.ms)).concat(kept).sort((a,b)=>a.ms-b.ms);
+   if(trialNote)showMicTrial(data);
+   marks=timing.mergeAnalysis(data.events,marks,durationMs());
    refresh(null);
-   say('解析完了。壁・床・周囲の音も含みます。候補が少なければ「広く拾う」か手動追加を使えます。');
- }catch{say('音声を取得できません。音声なしの動画や非対応形式でも「現在位置を追加」は使えます。')}
+   say('解析完了。壁・床・周囲の音も含みます。'+(marks.some(r=>r.supplement)?'「次の補助候補」で響きのある音や区間端の音を確認できます。':'候補が少なければ「広く拾う」か手動追加を使えます。'));
+ }catch{if(trialNote)set('trialResult','音声を読み出せないため比較できません。');say('音声を取得できません。音声なしの動画や非対応形式でも「現在位置を追加」は使えます。')}
 });
 
 // A non-destructive edit list over the source video. No re-encoding.
@@ -1848,9 +2245,10 @@ function focusCut(i){
  }
 }
 function renderPlaylist(){
- cuts=WallSegments.split(filtered,durationMs(),motionWindow?motionScores:null,$('verified').checked);
+ cuts=WallSegments.split(filtered,durationMs(),motionWindow?motionScores:null,$('verified').checked,
+   motionWindow?.local?motionBaseline:null);
  const n=cuts.filter(c=>c.confirmed).length;
- const where=motionWindow?'選択範囲の音と動き':'全編の強い音';
+ const where=motionWindow?.local?'前後の平均以上の動き':motionWindow?'選択範囲の音と動き':'全編の強い音';
  const note=$('verified').checked?'確認済みの打球だけ':where+'から仮選択';
  set('swingStats',note+'　'+cuts.length+' 区間（確認済み '+n+'）');
  const strip=$('strip');strip.replaceChildren();
@@ -1949,15 +2347,18 @@ async function archiveRequest(mode,work){
    }catch(e){tx.abort();reject(e)}
  });
 }
-function savePart(group,part){
+async function savePart(group,part,plannedMs,micNote){
  const {number,elapsed,blob,log}=part,key=group+'-'+String(number).padStart(3,'0');
- const meta={key,group,number,elapsed,size:blob.size,practice:log?.practice,summary:log?.summary,
+ const meta={key,group,number,elapsed,plannedMs,micNote,startElapsedMs:part.startElapsedMs,cameraStartMs:part.cameraStartMs,
+   size:blob.size,practice:log?.practice,summary:log?.summary,
    detected:log?.rows.filter(hasPose).length};
- return archiveRequest('readwrite',(index,media)=>{
+ await archiveRequest('readwrite',(index,media)=>{
    index.add(meta,key);
    media.add({blob,log},key);
  });
+ return meta;
 }
+$('zipRescue').hidden=location.origin!=='https://daiiyajima.github.io'||!/^\/TenniMikke-app\/(index\.html)?$/.test(location.pathname);
 function describeGroup(){
  const selected=partIndex[$('parts').selectedIndex];
  if(!selected)return;
@@ -1965,9 +2366,30 @@ function describeGroup(){
  const total=f=>list.reduce((sum,m)=>sum+f(m),0);
  const samples=total(m=>m.summary?.samples||0);
  const practice=list.find(m=>m.practice)?.practice;
- const summary=samples?'　姿勢取得 '+total(m=>m.detected||0)+'/'+samples+(practice==='drill'?'・計測 '+total(m=>m.summary?.valid||0)+' 回・復帰 '+total(m=>m.summary?.returns||0)+' 回・合図判定 '+total(m=>m.summary?.cues||0)+' 回':'・指導なし'):'';
+ const recorded=list.every(m=>!m.summary||Number.isInteger(m.summary.recorded))
+   ?'・腰記録 '+total(m=>m.summary?.recorded||0)+'/'+samples:'';
+ const summary=samples?'　姿勢取得 '+total(m=>m.detected||0)+'/'+samples+(practice==='drill'?'・計測 '+total(m=>m.summary?.valid||0)+' 回・復帰 '+total(m=>m.summary?.returns||0)+' 回・合図判定 '+total(m=>m.summary?.cues||0)+' 回':recorded+'・指導なし'):'';
  set('courtReport','この練習の保存分 '+list.length+' 本・'+(total(m=>m.size)/1e6).toFixed(1)+' MB'+summary);
+ const {last,elapsed,missing,reason,unsaved}=recordingStatus(list);
+ const tail=list.at(-1);
+ const ending=reason==='storage'?'保存失敗':courtEnd[reason]||
+   (tail.plannedMs?'終了未確認（録画中または中断の可能性）':'終了理由の記録なし');
+ set('recordingStatus','保存済み末尾 #'+last+(Number.isFinite(elapsed)?'（開始から約 '+timestamp(elapsed).split('.')[0]+'）':'')+
+   (missing.length?'　欠番 #'+missing.join('、#'):'')+'　'+ending+
+   (unsaved==null?'　未保存分は不明':'　ブラウザ未保存 '+unsaved+' 本')+(tail.micNote?'　'+tail.micNote:''));
+ $('checkNeighbor').hidden=!list.some(m=>m.number===selected.number+1);
  $('partLog').disabled=!selected.summary;
+ $('groupLog').disabled=!samples;
+ set('groupStatus','');
+}
+function closePractice(){
+ $('courtReport').hidden=false;
+ $('practicePanel').hidden=true;
+ $('reviewGroup').setAttribute('aria-expanded','false');
+ set('reviewGroup','練習を振り返る');
+ $('practiceParts').replaceChildren();
+ $('reviewEvents').replaceChildren();
+ $('hipTrace').onclick=$('reviewStep').oninput=$('reviewEvents').onchange=$('reviewOpen').onclick=null;
 }
 async function refreshArchive(){
  try{
@@ -1977,26 +2399,213 @@ async function refreshArchive(){
      const date=new Date(Number(m.group.split('-')[0])).toLocaleString('ja-JP');
      return new Option(date+'　#'+m.number,m.key);
    }));
-   describeGroup();controls();
+   closePractice();describeGroup();controls();
  }catch{set('courtResult','このブラウザの録画一覧を開けません。分割録画には端末内の保存領域が必要です。')}
 }
-$('parts').onchange=describeGroup;
+$('parts').onchange=()=>{closePractice();describeGroup()};
 function partName(key,blob){
  return 'TenniMikke-'+key+(blob.type.includes('mp4')?'.mp4':'.webm');
 }
-async function readPart(logOnly){
+async function readPart(logOnly,offset=null){
  const key=$('parts').value;
  if(!key||busy||!$('preview').hidden)return;
  busy=true;controls();
  try{
    const {blob,log}=await archiveRequest('readonly',(_,media)=>media.get(key));
    if(logOnly){if(log)exportJSON(log,'drill-'+key)}
-   else openBlob(blob,partName(key,blob));
+   else{
+     openBlob(blob,partName(key,blob),offset);
+     $('preview').scrollIntoView({block:'start'});
+   }
  }catch{set('courtResult','録画を読み出せません。一覧を再読み込みしてください。')}
  finally{busy=false;controls()}
 }
 $('openPart').onclick=()=>readPart(false);
 $('partLog').onclick=()=>readPart(true);
+async function groupAction(action){
+ const selected=partIndex[$('parts').selectedIndex];
+ if(!selected||busy||!$('preview').hidden)return;
+ const list=partIndex.filter(m=>m.group===selected.group);
+ busy=true;controls();
+ $('archive').hidden=false;
+ $('archive').inert=true;
+ try{await action(list,selected)}
+ catch{set('groupStatus','練習の記録をまとめられません。各動画と区間ログを個別に確認してください。')}
+ finally{
+   $('archive').inert=false;
+   busy=false;controls();
+ }
+}
+$('checkNeighbor').onclick=()=>groupAction(async(list,selected)=>{
+ const next=list.find(m=>m.number===selected.number+1);
+ if(!next)return;
+ const say=s=>set('groupStatus',s);
+ async function read(item,side){
+   const {blob}=await archiveRequest('readonly',(_,media)=>media.get(item.key));
+   const buf=await new OfflineAudioContext(1,1,16000).decodeAudioData(await blob.arrayBuffer());
+   return timing.boundarySound(buf.getChannelData(0),side);
+ }
+ try{
+   say('区間の端の音を照合中…');
+   const end=await read(selected,'end'),start=await read(next,'start');
+   if(!end||!start)return say('両側の100 ms以内に照合できる音がそろいません。重複は不明です。');
+   const label='#'+selected.number+' '+timestamp(end.ms)+' と #'+next.number+' '+timestamp(start.ms);
+   say(label+(timing.sameBoundarySound(end,start)?' は同じ音の可能性があります。両方の映像を確認してください。':' は同じ音か判定できません。'));
+ }catch{say('音声を読み出せません。重複は不明です。')}
+});
+async function groupData(list){
+ const saved=[];
+ // IndexedDB v1 stores each log with its video. Retain only rows between reads.
+ for(const {key,group,number,elapsed,summary,startElapsedMs,cameraStartMs} of list){
+   set('groupStatus','ログを集計中　'+(saved.length+1)+' / '+list.length);
+   const log=summary?(await archiveRequest('readonly',(_,media)=>media.get(key)))?.log:null;
+   if(summary&&summary.samples!==log?.rows?.length)throw Error('incomplete log');
+   saved.push({group,number,elapsed,startElapsedMs,cameraStartMs,log});
+ }
+ set('groupStatus','');
+ return saved;
+}
+$('groupLog').onclick=()=>groupAction(async list=>{
+   const result=practiceReview(await groupData(list),false);
+   for(const p of result.parts)delete p.rows;
+   exportJSON(result,'practice');
+   const empty=result.parts.filter(x=>!x.samples).length;
+   set('groupStatus','保存対象 '+result.rows.length+' 回　動画・音声は含みません。'+
+     (empty?' ログなし '+empty+' 区間。':'')+
+     (result.missingParts.length?' 欠番 '+result.missingParts.join('、')+'。':''));
+});
+$('reviewGroup').onclick=()=>{
+ if(!$('practicePanel').hidden)return closePractice();
+ groupAction(async(list,selected)=>showPractice(practiceReview(await groupData(list)),list,selected));
+};
+function showPractice({parts,summary,practice,missingParts},list,selected){
+ const observe=practice==='observe',samples=summary.samples;
+ const empty=parts.filter(p=>!p.samples).length;
+ const total=f=>parts.reduce((sum,p)=>sum+f(p),0);
+ const label=observe?'腰記録':'中央確定後';
+ const metric=p=>observe?p.recorded:p.valid;
+ const progress=p=>label+' '+metric(p)+'/'+p.samples;
+ set('reviewTotals',parts.length+' 本　'+(samples?'姿勢取得 '+total(p=>p.detected??0)+'/'+samples+'　'+progress(summary)+
+   '　計測の空白 '+total(p=>p.gaps.length)+' 回':'録画のみ・AIログなし'));
+ set('reviewMissing',[empty?'ログなし '+empty+' 区間':'',missingParts.length?'欠番 #'+missingParts.join('、#'):''].filter(Boolean).join('　'));
+ set('reviewLegend',samples?'棒は'+label+'の割合。計測間隔が450 msを超えた箇所を「空白」と表示します。':'区間を選ぶと動画を開けます。');
+ $('practicePanel').hidden=false;
+ $('courtReport').hidden=true;
+ $('exportVideos').hidden=typeof window.showDirectoryPicker!=='function';
+ $('reviewGroup').setAttribute('aria-expanded','true');
+ set('reviewGroup','振り返りを閉じる');
+ const strip=$('practiceParts');
+ strip.replaceChildren();
+ const buttons=parts.map((p,i)=>{
+   const b=document.createElement('button');
+   b.textContent='#'+p.number+'　'+(p.samples?progress(p)+'　保留 '+p.held+'　空白 '+p.gaps.length:'ログなし');
+   if(p.samples){
+     const bar=document.createElement('meter');
+     bar.max=p.samples;bar.value=metric(p);bar.setAttribute('aria-label',label);
+     b.append(bar);
+   }
+   b.onclick=()=>choose(i);
+   strip.append(b);
+   return b;
+ });
+ function choose(i){
+   const p=parts[i];
+   $('parts').value=list[i].key;describeGroup();
+   buttons.forEach((b,j)=>b.setAttribute('aria-current',String(i===j)));
+   set('reviewHeading','区間 #'+p.number);
+   set('reviewCounts',p.samples?'姿勢取得 '+p.detected+'/'+p.samples+'　'+progress(p)+
+     (observe?(p.startZone?'　開始枠 '+({left:'左',center:'中央',right:'右'})[p.startZone]:''):'　復帰 '+p.returns+' 回・合図判定 '+p.cues+' 回')+
+     (p.heldCues==null?'':'・合図保留 '+p.heldCues+' 回　戻る位置 '+(p.centerFraction==null?'自動':Math.round(p.centerFraction*100)+'%')):'ログなし');
+   $('reviewLog').hidden=!p.samples;
+   const slider=$('reviewStep'),events=$('reviewEvents');
+   slider.max=Math.max(0,p.samples-1);slider.value=0;
+   const gaps=new Map(p.gaps.map(g=>[g.index,g.ms]));
+   const held=r=>observe?![r.hipX,r.hipY,r.torso].every(Number.isFinite):r.state==='missing';
+   const position=r=>{
+     const ms=reviewPosition(p,r);
+     if(ms===null)return 'カメラ '+timestamp(r.tMs);
+     return Number.isFinite(p.startElapsedMs)?'練習 約'+timestamp(p.startElapsedMs+ms):'動画 約'+timestamp(ms);
+   };
+   const trace=$('hipTrace'),xs=observe?p.rows.filter(r=>!held(r)).map(r=>r.hipX):[];
+   $('hipPlot').hidden=!xs.length;
+   trace.onclick=null;
+   const min=Math.min(...xs),range=Math.max(...xs)-min;
+   const t0=p.rows[0]?.tMs,span=Math.max(1,p.rows.at(-1)?.tMs-t0);
+   const x=r=>8+624*(r.tMs-t0)/span;
+   function plot(current){
+     const g=trace.getContext('2d');
+     g.clearRect(0,0,640,150);
+     g.fillStyle='#b4e7cf';
+     for(const r of p.rows){
+       if(!held(r))g.fillRect(x(r)-2,range?9+128*(r.hipX-min)/range:73,4,5);
+     }
+     g.fillStyle='#f7b94c';g.fillRect(x(current)-2,0,4,150);
+   }
+   if(xs.length)trace.onclick=e=>{
+     const rect=trace.getBoundingClientRect(),where=(e.clientX-rect.left)*640/rect.width;
+     const nearest=p.rows.reduce((a,b)=>Math.abs(x(a)-where)<=Math.abs(x(b)-where)?a:b);
+     slider.value=p.rows.indexOf(nearest);slider.oninput();
+   };
+   events.replaceChildren(new Option('気になる場面へ',''));
+   p.rows.forEach((r,j)=>{
+     const tags=[];
+     if(gaps.has(j))tags.push('空白 '+gaps.get(j)+' ms後');
+     if(held(r)&&(!j||!held(p.rows[j-1])))tags.push('保留開始');
+     if(j&&!held(r)&&held(p.rows[j-1]))tags.push('再取得');
+     if(r.cue)tags.push('合図判定');
+     if(r.cueHeld)tags.push('合図保留');
+     if(Number.isFinite(r.returned))tags.push('復帰');
+     if(tags.length)events.add(new Option(position(r)+'　'+tags.join('・'),j));
+   });
+   events.hidden=events.length===1;
+   function update(){
+     const index=Number(slider.value),r=p.rows[index],ms=reviewPosition(p,r);
+     if(r){
+       if(xs.length)plot(r);
+       const state=held(r)?'保留　'+(rearReasons[r.reason]||''):observe?'腰の横位置 '+Math.round(r.hipX)+' px':
+         ({center:'中央',outside:'移動中',calibrating:'中央を確認中'}[r.state]||'');
+       set('reviewPoint',position(r)+(ms!==null&&Number.isFinite(p.startElapsedMs)?'　区間内 約'+timestamp(ms):'')+'　'+state+cueDetail(r)+
+         (gaps.has(index)?'　直前に '+gaps.get(index)+' msの空白':''));
+       slider.setAttribute('aria-valuetext',position(r)+' '+state);
+     }
+     set('reviewOpen',ms===null?'先頭から開く':'この位置を開く');
+     set('reviewTiming',ms!==null?'撮影開始時刻からの概算です。映像で位置を確認してください。':
+       r?'動画内の時刻を特定できないため、先頭から開きます。':'');
+     $('reviewOpen').onclick=()=>readPart(false,ms);
+   }
+   slider.oninput=()=>{events.selectedIndex=0;update()};
+   events.onchange=()=>{if(events.value!==''){slider.value=events.value;update()}};
+   update();
+ }
+ const index=list.indexOf(selected);
+ choose(index);
+ buttons[index].scrollIntoView({block:'nearest'});
+}
+$('exportVideos').onclick=()=>groupAction(async(list,selected)=>{
+ let count=0;
+ try{
+   const parent=await window.showDirectoryPicker({mode:'readwrite'});
+   const dir=await parent.getDirectoryHandle('TenniMikke-'+selected.group,{create:true});
+   for await(const entry of dir.values()){
+     set('groupStatus','保存先の練習フォルダにファイルがあります。上書きを避けるため別の保存先を選んでください。');
+     return;
+   }
+   for(const {key} of list){
+     set('groupStatus','動画を保存中　'+(count+1)+' / '+list.length);
+     const {blob}=await archiveRequest('readonly',(_,media)=>media.get(key));
+     if(!blob?.size)throw Error('missing video');
+     const file=await dir.getFileHandle(partName(key,blob),{create:true});
+     const writer=await file.createWritable();
+     try{await writer.write(blob);await writer.close()}
+     catch(e){await writer.abort().catch(()=>{});throw e}
+     count++;
+   }
+   set('groupStatus','動画 '+count+' 本を保存しました。AIログは「この練習の全ログ」から保存できます。');
+ }catch(e){
+   set('groupStatus',(e.name==='AbortError'?'保存を中止しました。':'動画を保存できませんでした。')+
+     '保存済み '+count+' / '+list.length+' 本。ブラウザの録画は残っています。');
+ }
+});
 function rescuePart(group,{number,blob,log}){
  const link=document.createElement('a');
  link.href=URL.createObjectURL(blob);link.download=partName(group+'-'+number,blob);
@@ -2021,21 +2630,27 @@ function stopCourt(reason){
  if(court.capture)court.capture.stop(reason);
  else court.cancel=reason;
 }
-function finishCourt(run,{count,reason}){
+async function finishCourt(run,{count,reason}){
  if(run!==court)return;
  clearInterval(run.clock);
  run.lock?.release().catch(()=>{});
+ const unsaved=(run.capture?.number??0)-count;
+ // Only update the last committed index entry. If this fails, its end stays unknown.
+ const last=run.lastSaved;
+ const stamp=last?archiveRequest('readwrite',index=>index.put({...last,stopReason:reason,unsavedCount:unsaved},last.key)).catch(()=>false):null;
  court=null;
  closePreview();
  session=null;$('summary').hidden=true;
  $('courtSetup').hidden=true;
- set('courtResult',courtEnd[reason]+'。ブラウザ内に '+count+' 本保存。'+(run.mode!=='record'&&!run.session?'AIの記録はありません。':''));
+ set('courtResult',courtEnd[reason]+'。ブラウザ内に '+count+' 本保存。'+(unsaved?'未保存 '+unsaved+' 本。':'')+(run.mode!=='record'&&!run.session?'AIの記録はありません。':''));
+ if(stamp&&await stamp===false)$('courtResult').textContent+=' 終了情報を保存できませんでした。';
  refreshArchive();
 }
 async function startCourt(duration){
  const group=Date.now()+'-'+crypto.getRandomValues(new Uint32Array(1))[0];
- const run=court={group,mode:$('courtMode').value};
- $('record').disabled=$('duration').disabled=$('courtMode').disabled=true;
+ const micNote=$('micStatus').textContent;
+ const run=court={group,mode:$('courtMode').value,centerFraction:chosenHome(),startZone:$('startZone').value};
+ $('record').disabled=$('duration').disabled=$('courtMode').disabled=$('startZone').disabled=$('homeChoice').disabled=true;
  set('courtResult','');set('courtProgress','保存先を確認中…');set('courtAI','');
  stopDrill();session=null;$('summary').hidden=true;
  for(const track of stream.getTracks()){
@@ -2048,13 +2663,15 @@ async function startCourt(duration){
    }
    let cursor=0;
    const capture=run.capture=new CourtCapture({
-     duration,make:()=>new MediaRecorder(stream,{videoBitsPerSecond:2500000}),
+     duration,audio:stream.getAudioTracks().some(track=>track.readyState==='live'),
+     cameraTime:()=>Math.round(video.currentTime*1000),
+     make:()=>new MediaRecorder(stream,{videoBitsPerSecond:2500000}),
      snapshot(){
        if(!run.session)return null;
        const rows=run.session.rows.slice(cursor);cursor+=rows.length;
-       return rows.length?{...run.session,rows,summary:WallDrill.summarize(rows)}:null;
+       return rows.length?{...run.session,rows,summary:WallDrill.summarize(rows,run.mode)}:null;
      },
-     save:part=>savePart(group,part),rescue:part=>rescuePart(group,part),
+     save:async part=>{run.lastSaved=await savePart(group,part,duration,micNote)},rescue:part=>rescuePart(group,part),
      finish:report=>finishCourt(run,report)
    });
    capture.start();
@@ -2079,17 +2696,34 @@ async function startCourt(duration){
    else finishCourt(run,{count:0,reason:'storage'});
  }
 }
+function chosenHome(){
+ return $('courtMode').value==='drill'&&$('homeChoice').value?Number($('homeChoice').value):null;
+}
 function cameraOptions(){
  const long=!!stream&&Number($('duration').value)>60;
+ const micOn=stream?.getAudioTracks().some(t=>t.readyState==='live');
+ $('trialOption').hidden=!micOn||$('duration').value!=='15';
+ if($('trialOption').hidden)$('tryMic').checked=false;
  $('courtSetup').hidden=!long;
  $('standardHelp').hidden=long;
  $('speechOptions').hidden=long&&$('courtMode').value!=='drill';
  set('modeHelp',({
-   record:'AIと音声はオフです。',
-   observe:'通常のラリー向け。姿勢を記録し、中央へ戻る合図は出しません。',
-   drill:'左右反復専用。枠の中央で1秒静止して開始。休憩中は下の音声をオフにしてください。'
+   record:'AIと音声合図はオフ。'+(micOn?'マイク録音あり。':'マイク録音なし。'),
+   observe:'通常ラリー用。画面上で自分が入る位置を選び、黄緑の枠に1人だけ全身を映してください。追跡中は枠が動きます。人物の識別や音声の合図はありません。',
+   drill:'左右反復専用。自動なら緑の帯の中、指定なら縦線に腰を合わせて1秒静止。休憩や球拾いの間は音声をオフにしてください。'
  })[$('courtMode').value]);
- $('courtMode').disabled=false;
+ $('courtMode').disabled=$('startZone').disabled=$('homeChoice').disabled=false;
+ $('homeOptions').hidden=!long||$('courtMode').value!=='drill';
+ $('zoneOptions').hidden=!long||$('courtMode').value!=='observe';
+ if(!running){
+   guide.hidden=$('homeOptions').hidden&&$('zoneOptions').hidden;
+   if(!guide.hidden){
+     const observe=!$('zoneOptions').hidden,centerFraction=chosenHome();
+     const tracker=observe?WallDrill.observeTracker:WallDrill.rearTracker;
+     const box=tracker(video.videoWidth,video.videoHeight,{centerFraction,startZone:$('startZone').value}).box();
+     paintMarker(null,null,box,null,observe,centerFraction);
+   }
+ }
  set('record',long?'練習開始':'録画開始');
  if(!long)return;
  const need=(Number($('duration').value)*.00033).toFixed(1);
@@ -2101,10 +2735,32 @@ function cameraOptions(){
 }
 $('duration').onchange=cameraOptions;
 $('courtMode').onchange=cameraOptions;
+$('homeChoice').onchange=$('startZone').onchange=cameraOptions;
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&court)stopCourt('hidden')});
 refreshArchive();
 
+let cueTimer,trialNote='';
+const trialHistory=[];
+function showMicTrial(data){
+ const rows=timing.micTrial(data);
+ if(!rows)return set('trialResult','録音が短いか不完全です。15秒間録画してください。');
+ const text=rows.map(({db,count},i)=>['静か','打球・手拍子','声'][i]+'　'+(db<=-120?'−120以下':db)+' dBFS ／ '+count+'件');
+ trialHistory.unshift([trialNote,...text].join('\n'));trialHistory.length=Math.min(2,trialHistory.length);
+ set('trialResult','このタブの直近の結果（新しい順）\n各時間帯の最大音量と標準の音候補数です。打球や声の識別はしていません。\n'+trialHistory.join('\n\n'));
+}
+function startCue(){
+ const start=performance.now();
+ const tick=()=>{
+   const s=Math.floor((performance.now()-start)/1000);
+   set('micCue',s+'秒　'+(s<4?'静かに待つ':s<10?'打球か手拍子 '+(1+Math.floor((s-4)/2))+'/3':s<11?'次は声':'声を出す'));
+ };
+ $('micCue').hidden=false;$('monitor').scrollIntoView({block:'start'});tick();cueTimer=setInterval(tick,150);
+}
 function release(){
+  clearInterval(cueTimer);trialNote='';
+  $('trialPanel').hidden=$('micCue').hidden=$('trialOption').hidden=true;
+  $('tryMic').disabled=$('tryMic').checked=false;
+  video.onloadedmetadata=video.ondurationchange=video.onerror=null;
   resetReview();
   stopDrill();
   clearTimeout(limit);
@@ -2117,6 +2773,8 @@ function closePreview(){
   opening++;release();$('preview').hidden=true;$('work').hidden=false;controls();
 }
 function preview(live){
+  $('micStatus').hidden=true;
+  if(live)$('startZone').value='center';
   $('courtSetup').hidden=true;$('standardHelp').hidden=$('speechOptions').hidden=false;
   $('duration').hidden=!live;$('duration').disabled=false;
   set('drillHelp',live?'色で追跡を押したら7秒以内に画面中央の丸にシャツを合わせます。録画は別途開始してください。':'中央で構えた位置で一時停止。「色で追跡」を押し、シャツの中央をタップすると再生しながら計測します。');
@@ -2125,28 +2783,66 @@ function preview(live){
   $('record').hidden=!live;$('capture').hidden=live;
   video.controls=!live;controls();
 }
-function openBlob(blob,name){
+function openBlob(blob,name,offset=null){
   release();resetReview(blob);preview(false);url=URL.createObjectURL(blob);
   set('hint','打球付近で一時停止して切り出します。');
+  function position(){
+    if(!Number.isFinite(video.duration)||!video.duration)return;
+    video.ondurationchange=null;
+    const inside=Number.isFinite(offset)&&offset>=0&&offset<video.duration*1000;
+    video.currentTime=inside?offset/1000:0;
+    if(offset!==null)set('hint',inside?'区間内の目安 '+timestamp(offset)+'。映像で位置を確認してください。':
+      'この時刻は動画の範囲外です。先頭から確認してください。');
+  }
   video.onloadedmetadata=()=>{
-    if(video.duration===Infinity)video.currentTime=1e6;
+    if(video.duration===Infinity){
+      video.ondurationchange=position;
+      video.currentTime=1e6;
+    }else if(offset!==null)position();
   };
-  video.ondurationchange=()=>{if(video.currentTime>1e4 && Number.isFinite(video.duration))video.currentTime=0};
+  video.ondurationchange=null;
   video.onerror=()=>{if(video.getAttribute('src'))set('hint','この形式は再生できません。別の動画を選んでください。')};
   video.src=url;
   if(name){$('download').hidden=false;$('download').href=url;$('download').download=name}
 }
 $('close').onclick=()=>{closePreview();if(frames.length)show(index);status('')};
 $('file').onchange=e=>{const f=e.target.files[0];if(f){openBlob(f);e.target.value='';status('')}};
+function micOptions(){$('micMode').hidden=!$('mic').checked}
+$('mic').onchange=micOptions;
+micOptions();
+const micKeys=['noiseSuppression','echoCancellation','autoGainControl','voiceIsolation'];
+function micInfo(track,mode,fallback=false){
+  if(!track||track.readyState!=='live')return 'マイク音声なし';
+  const labels=['ノイズ抑制','エコー除去','自動音量','声の分離'];
+  let title=mode==='court'?'打球音優先':'標準';
+  if(fallback)title+='（設定を変更できず）';
+  let settings;
+  try{settings=track.getSettings()}catch{}
+  const values=micKeys.map((k,i)=>labels[i]+' '+(settings?.[k]===false?'オフ':settings?.[k]===true?'オン':'不明'));
+  return title+'　ブラウザの設定　'+values.join('・');
+}
 $('camera').onclick=async()=>{
   if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)return status('この環境では録画できません。端末のカメラで撮った動画を開いてください。',true);
   release();const mic=$('mic').checked;video.muted=true;
   const id=++opening;preview(true);set('hint','カメラへのアクセスを確認中…');$('record').disabled=true;
   try{
-    const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:mic});
+    // Request processing preferences at acquisition. Applying them later can leave defaults active.
+    const mode=$('micMode').value;
+    const audio=mic&&mode==='court'?Object.fromEntries(micKeys.map(k=>[k,{ideal:false}])):mic;
+    const open=audio=>navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio});
+    let s,fallback=false;
+    try{s=await open(audio)}
+    catch(e){
+      if(id!==opening||audio===mic||!['OverconstrainedError','TypeError','NotSupportedError'].includes(e.name))throw e;
+      fallback=true;s=await open(true);
+    }
     if(id!==opening){s.getTracks().forEach(t=>t.stop());return}
-    stream=s;video.srcObject=s;await video.play();cameraOptions();$('record').disabled=false;
-    set('hint',(mic?'マイク録音あり。':'音声なし。')+'　長時間は「分割」を選択。');
+    stream=s;video.srcObject=s;await video.play();
+    if(id!==opening)return;
+    const note=mic?micInfo(s.getAudioTracks()[0],mode,fallback):'';
+    set('micStatus',note);$('micStatus').hidden=!mic;
+    cameraOptions();$('record').disabled=false;
+    set('hint',(mic?'録音状態は試し撮りで確認してください。':'音声なし。')+'　長時間は「分割」を選択。');
   }catch(e){if(id===opening){closePreview();status('カメラを開けません。権限を確認するか、動画を選択してください。',true)}}
 };
 $('record').onclick=()=>{
@@ -2154,14 +2850,22 @@ $('record').onclick=()=>{
   if(Number($('duration').value)>60)return startCourt(Number($('duration').value)*1000);
   if(recorder?.state==='recording'){recorder.stop();return}
   try{
+    const trial=$('tryMic').checked&&!$('trialOption').hidden?$('micStatus').textContent:'';
     const id=opening, chunks=[], rec=recorder=new MediaRecorder(stream);
     rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
     rec.onstop=()=>{
       if(opening!==id)return;
       const blob=new Blob(chunks,{type:rec.mimeType});
       openBlob(blob,'TenniMikke-'+Date.now()+(rec.mimeType.includes('mp4')?'.mp4':'.webm'));
+      if(trial){
+        trialNote=trial;$('trialPanel').hidden=false;
+        set('trialResult',trial+'。動画の読込後に「音声を解析」を押してください。');
+      }
     };
-    rec.start(1000);$('duration').disabled=true;set('record','録画停止');limit=setTimeout(()=>{if(rec.state==='recording')rec.stop()},Number($('duration').value)*1000);
+    rec.start(1000);
+    $('tryMic').disabled=true;
+    if(trial)startCue();
+    $('duration').disabled=true;set('record','録画停止');limit=setTimeout(()=>{if(rec.state==='recording')rec.stop()},Number($('duration').value)*1000);
   }catch{closePreview();status('録画に失敗しました。動画ファイルから試してください。',true)}
 };
 window.addEventListener('pagehide',()=>{if(court)stopCourt('hidden');else if(stream)closePreview()});
